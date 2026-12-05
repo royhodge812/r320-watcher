@@ -1,0 +1,9 @@
+[Unit]
+Description=R320 watcher v3 collection pass
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/r320-watcher/collect.sh
+User=root

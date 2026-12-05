@@ -1,0 +1,2839 @@
+BACKUPS_OK
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>R320 watcher v3</title>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 1em auto; max-width: 1100px; padding: 0 1em; color: #e6e9ee; background: #0f1216; }
+  h1 { font-size: 1.4em; }
+  h2 { font-size: 1.1em; margin-top: 1.5em; border-bottom: 1px solid #2a2f3a; padding-bottom: 0.2em; }
+  .banner { padding: 0.7em 1em; border-radius: 6px; margin: 1em 0; }
+  .ok { background: #14331f; color: #b9f2c6; }
+  .warn { background: #3a2f10; color: #ffe1a1; }
+  .bad { background: #3d1717; color: #ffb3b3; }
+  .cards { display: flex; flex-wrap: wrap; gap: 0.7em; }
+  .card { border: 1px solid #2a2f3a; background: #171b21; border-radius: 6px; padding: 0.6em 1em; min-width: 150px; }
+  .card b { font-size: 1.3em; }
+  .card.wide { flex: 2 1 380px; }
+  .card.swarm-card { flex: 1 1 100%; }
+  .swarm-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1em 0.7em; }
+  .swarm-head .swarm-title { font-size: 0.95em; }
+  .swarm-head b { font-size: 1.15em; }
+  .swarm-head .muted { font-size: 0.85em; }
+  .peer-list { margin-top: 0.35em; border-top: 1px solid #2a2f3a; padding-top: 0.3em; display: grid; grid-template-columns: repeat(auto-fit, minmax(430px, 1fr)); gap: 0.25em 1.4em; }
+  .peer-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1em 0.4em; font-size: 0.88em; }
+  .peer-row.off { opacity: 0.62; }
+  .peer-ico { width: 16px; height: 16px; flex: none; color: #7ee2a0; }
+  .peer-row.off .peer-ico { color: #8a8f98; }
+  .peer-name { font-weight: 600; white-space: nowrap; }
+  .peer-tech { color: #9aa4b2; font-size: 0.85em; white-space: nowrap; }
+  .peer-tag { color: #9aa4b2; font-size: 0.85em; white-space: nowrap; }
+  .peer-ip { color: #c8d0dc; font-size: 0.9em; white-space: nowrap; }
+  .peer-mesh { color: #9aa4b2; font-size: 0.9em; white-space: nowrap; }
+  .peer-status { margin-left: auto; font-size: 0.9em; color: #b9f2c6; white-space: nowrap; }
+  .peer-row.off .peer-status { color: #9aa4b2; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border-bottom: 1px solid #2a2f3a; padding: 0.35em 0.5em; text-align: left; font-size: 0.95em; }
+  canvas { width: 100%; height: 220px; border: 1px solid #2a2f3a; border-radius: 6px; background: #171b21; }
+  .muted { color: #9aa4b2; font-size: 0.9em; }
+  .flag { background: #3d1717; color: #ffb3b3; border-radius: 4px; padding: 0.2em 0.5em; }
+  button { padding: 0.4em 1em; background: #1f6feb; color: #fff; border: 1px solid #1f6feb; border-radius: 6px; cursor: pointer; }
+  code { background: #1c2128; padding: 0.1em 0.3em; border-radius: 4px; }
+  #globeCanvas { width: 100%; height: 460px; border: 1px solid #2a2f3a; border-radius: 6px; background: #0a0e14; display: block; }
+  #globeContainer { position: relative; }
+  .flagcard { background: #3d1717; border: 1px solid #7a2e2e; color: #ffb3b3; border-radius: 6px; padding: 0.7em 1em; margin: 0.7em 0; }
+  .flagcard b { color: #ff8a8a; }
+  .reserve { border: 1px solid #2a2f3a; background: #171b21; border-radius: 6px; padding: 0.7em 1em; margin: 0.7em 0; }
+  .reserve.ok { border-color: #2e7d46; }
+  .reserve.warn { border-color: #8a6d1a; background: #2b230d; }
+  .reserve.bad { border-color: #7a2e2e; background: #3d1717; color: #ffb3b3; }
+  .reserve .meter { height: 10px; background: #0f1216; border-radius: 5px; overflow: hidden; margin: 0.2em 0 0.6em; }
+  .reserve .meter > div { height: 100%; }
+  .fundraiser .fund-bar { height: 26px; background: #0f1216; border: 1px solid #2a2f3a; border-radius: 13px; overflow: hidden; margin: 0.4em 0; }
+  .fundraiser .fund-fill { height: 100%; background: linear-gradient(90deg, #2e7d46, #4ade80); }
+  .fundraiser .fund-big { font-size: 1.25em; }
+  .heartbeat { margin-top: 0.7em; border-top: 1px solid #2a2f3a; padding-top: 0.6em; }
+  .heartbeat canvas { display: block; background: #0f1216; border: 1px solid #2a2f3a; border-radius: 6px; width: 100%; height: 72px; }
+  .heartbeat.racing canvas { border-color: #8a6d1a; }
+  .heartbeat.arrest canvas { border-color: #7a2e2e; }
+  .swatch { display: inline-block; width: 0.9em; height: 0.9em; border-radius: 50%; vertical-align: middle; margin-right: 0.4em; }
+  .simrow { margin: 0.7em 0; }
+  .simrow .hide-link { color: #9aa4b2; font-size: 0.9em; margin-left: 0.8em; cursor: pointer; }
+  .ghost-btn { background: #171b21; color: #e6e9ee; border: 1px solid #2a2f3a; }
+  #connTable { max-height: 320px; overflow: auto; border: 1px solid #2a2f3a; border-radius: 6px; padding: 0.2em 0.5em; }
+  #refreshMeta { font-weight: bold; color: #b9f2c6; }
+  .globe-rail { display: flex; flex-direction: row; flex-wrap: wrap; gap: 0.7em; margin-top: 0.7em; }
+  .globe-rail .rail-card { flex: 1 1 160px; }
+  .globe-zoom { position: absolute; right: 12px; top: 12px; z-index: 7; display: flex; flex-direction: column; gap: 6px; }
+  .globe-zoom button { width: 34px; height: 34px; padding: 0; font-size: 18px; line-height: 1; background: rgba(23,27,33,0.85); border: 1px solid #2a2f3a; }
+  .btn-vnc { display: inline-block; padding: 0.4em 1em; background: #6b4fa1; border: 1px solid #8b6fc0; color: #fff; border-radius: 6px; text-decoration: none; cursor: pointer; }
+  .btn-vnc.disabled { background: #3a3f47; border-color: #4a505c; color: #9aa4b2; opacity: 0.9; cursor: not-allowed; }
+  .globe-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em; margin-top: 0.7em; }
+  .filter-chip { background: #171b21; color: #e6e9ee; border: 1px solid #2a2f3a; }
+  .filter-chip.active { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+  #replayScrub { flex: 1 1 160px; min-width: 120px; accent-color: #1f6feb; }
+  .rail-card { border: 1px solid #2a2f3a; background: linear-gradient(180deg, rgba(26,34,51,0.85), rgba(20,26,38,0.85)); border-radius: 8px; padding: 0.7em 0.9em; display: flex; gap: 0.7em; align-items: flex-start; }
+  .rail-ic { color: #7cc4ff; flex: 0 0 auto; margin-top: 0.15em; }
+  .rail-label { font-size: 0.72em; letter-spacing: 0.08em; color: #9aa4b2; text-transform: uppercase; }
+  .rail-big { font-size: 1.45em; font-weight: bold; line-height: 1.15; }
+  .rail-sub { font-size: 0.85em; color: #9aa4b2; }
+  #globeLabels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .glabel { position: absolute; transform: translate(-50%, -140%); background: rgba(8,12,18,0.8); border: 1px solid #888; border-radius: 12px; padding: 2px 8px; font-size: 12px; font-weight: bold; color: #fff; white-space: nowrap; }
+  .glabel .gdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+  .btn-start { background: #1f7a37; border-color: #2e9e4f; }
+  .btn-stop { background: #5a1d1d; border-color: #8a2f2f; }
+  button:disabled { opacity: 0.5; cursor: wait; }
+  .gauge { display: inline-block; text-align: center; vertical-align: middle; }
+  .gauge svg { display: block; margin: 0 auto; }
+  .gauge .g-sub { font-size: 0.78em; color: #9aa4b2; line-height: 1.25; white-space: nowrap; }
+  .gauge .g-pct { font-weight: bold; font-size: 15px; fill: #e6e9ee; }
+  .live-toggle { background: #171b21; color: #e6e9ee; border: 1px solid #2a2f3a; }
+  .live-toggle.active { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+  #spinPause.paused { background: #3a2f10; border-color: #8a6d1a; }
+  @media (max-width: 760px) { .globe-rail { gap: 0.5em; } .globe-rail .rail-card { flex: 1 1 140px; } .rail-card { padding: 0.5em 0.6em; } .rail-big { font-size: 1.15em; } .globe-zoom button { width: 30px; height: 30px; font-size: 16px; } .peer-list { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<h1>R320 watcher v3</h1>
+<p class="muted">LAN-only dashboard. Data comes from the Proxmox API and the
+host's own connection tables. If a source is down, this page says so —
+it never invents numbers. <button onclick="loadAll()">Refresh now</button>
+<span class="muted">Auto-refreshes every 60 seconds; the globe polls live connections every 10 seconds.</span></p>
+
+<div id="banner" class="banner warn">Loading…</div>
+<p id="refreshMeta" class="muted">Loading…</p>
+
+<h2>Host</h2>
+<div class="cards" id="hostCards"></div>
+<p class="muted" id="hostMeta"></p>
+
+<h2>Client globe — live</h2>
+<p class="muted">The R320 pinned at Robstown, TX. Every live connection arcs in
+from where it really goes — a public address arcs to its real place on the
+map, a local address arcs to a point near Robstown marked LOCAL, and an
+address with no known place gets no arc at all. Each running VM is a node
+on the pin, colored by VM, with its live CPU and memory below. A red
+flag means a VM looks like an attack — the globe only flags it, it never
+shuts anything down or alerts anyone. That is Roy's call. Arcs fade away a
+few seconds after the connection closes. The Locals button hides the
+local markers from the globe; the counts above still include them. The Black Mesh button shows only the swarm's mesh nodes and their links. Replies typed on a Matrix screen are pinned on the globe too, with the node they came from. Drag the globe to turn it; scroll or pinch to zoom in — zoomed in, a VM lights up while it has connections, and its arcs run from that VM to its peers. The + / − buttons do the same.</p>
+<div id="globeContainer"><canvas id="globeCanvas" width="1000" height="460"></canvas><div id="globeLabels"></div><div class="globe-zoom"><button id="zoomIn" title="Zoom in" aria-label="Zoom in">+</button><button id="zoomOut" title="Zoom out" aria-label="Zoom out">−</button><button id="zoomReset" title="Reset view" aria-label="Reset view">⟲</button><button id="spinPause" title="Pause rotation" aria-label="Pause rotation">⏸</button></div></div>
+<div class="globe-controls" id="globeFilters"><span class="muted">Show:</span><span id="filterChips"></span><button id="localsToggle" class="filter-chip active" title="Show or hide local-network markers on the globe. The counts above still include them.">Locals</button></div>
+<div class="globe-controls" id="globeReplay"><button id="replayToggle" class="ghost-btn" disabled title="Nothing to replay yet — the live feed just started.">▶ Replay last 20 min</button><button id="replayPlayPause" class="ghost-btn" disabled>⏸ Pause</button><input id="replayScrub" type="range" min="0" max="0" value="0" step="1" disabled><span id="replayTime" class="muted"></span><button id="replayLive" class="ghost-btn" hidden>Back to live</button></div>
+<div class="globe-rail" id="globeRail"></div>
+<p class="muted" id="globeNote"></p>
+<div id="globeFlags"></div>
+<div id="globeClients"></div>
+
+<h2>Virtual machines</h2>
+<div id="vmTable"></div>
+<p class="muted" id="vmPowerMsg"></p>
+
+<h2>Live load — 100 ms</h2>
+<p class="muted">One sample every 100 ms, straight from the host's own counters (/proc/stat and each VM's cgroup) — the Proxmox API is not in this path, so it keeps up. At this speed the lines are jumpy: that is real measurement noise, not a bug. The white line is the host; each running VM gets its own shaded area in its VM color — the shading is transparent, so where the areas overlap you can see all the VMs running high together. The green band above the host line is the free headroom. A gap in the data (for example across a reboot) breaks the lines — the chart never joins across missing data. A VM's area appears within about a second of it starting and ends when it stops. The 5-minute charts below are the history layer and are unchanged.</p>
+<div class="globe-controls"><button id="liveCpuBtn" class="live-toggle active">CPU %</button><button id="liveMemBtn" class="live-toggle">Memory %</button><span id="liveChartStatus" class="muted">Connecting…</span></div>
+<canvas id="liveChart" width="1000" height="220"></canvas>
+<div id="liveChartLegend" class="muted"></div>
+
+<h2>Continuous charts (one point every 5 minutes)</h2>
+<p class="muted" id="chartMeta"></p>
+<p><b>Host CPU %</b></p>
+<canvas id="cpuChart" width="1000" height="220"></canvas>
+<p><b>Host memory %</b></p>
+<canvas id="memChart" width="1000" height="220"></canvas>
+<p><b>CPU temperature — max core</b> <span class="muted">(°C; the °F is in brackets below. The safety rule pauses the load drivers if any core passes 85°C.)</span></p>
+<canvas id="tempChart" width="1000" height="220"></canvas>
+<p class="muted" id="tempMeta"></p>
+
+<h2>Gauging-run checkpoints</h2>
+<div id="checkpoints"></div>
+
+<h2>Long-horizon rollups — day / week / month / year</h2>
+<p class="muted">Computed hourly from the 5-minute samples (day and week
+straight from raw samples; month and year from one aggregate record per
+day, because raw history only keeps ~17 days). "Uptime while observed"
+is the share of the time we actually watched that the host was up;
+"Coverage" is how much of the window we have data for. Both numbers
+matter — a window with 5% coverage is not a verdict yet, it is a view
+filling in.</p>
+<div id="rollupMeta"></div>
+<div id="rollupTable"></div>
+
+<h2>Client time sold — ledger</h2>
+<p class="muted">Dated records of VM time sold to clients and paid for.
+Entries are added on the host (ledger_add.sh) — there is no billing
+system yet, so this is a hand-kept ledger, not an automatic feed.</p>
+<div id="ledgerPanel"></div>
+
+<h2>Operating costs — does it pay for itself?</h2>
+<p class="muted">Revenue from the ledger against the measured power cost
+of running the box. Unknown costs are listed as unknown, never zero.</p>
+<div id="costPanel"></div>
+
+<h2>Road to break-even — when does the server pay for itself?</h2>
+<p class="muted">Measured power cost against money made, hour by hour over
+the last 24 hours. The money side is a SIMULATED demo meter until real
+clients exist: each running VM earns at a load-scaled demo rate (a small
+base, plus per vCPU burned, plus per GB of RAM held), so it rises when
+VMs work hard and flattens when they idle. No real prices, no billing —
+the demo rate is a stand-in so the shape of the business is visible
+before any price is ever set.</p>
+<div id="breakevenPanel"></div>
+
+<h2>Today's fundraiser — will today pay for itself?</h2>
+<p class="muted">A fundraiser thermometer, not a chart: today's SIMULATED demo money against today's MEASURED power cost. The goal is one full day of power at the measured rate. When the bar fills, today has paid for itself.</p>
+<div id="fundraiserPanel"></div>
+
+<h2>Network + basic IDS</h2>
+<div id="idsPanel"></div>
+
+<h2>Basic IDS — what the watcher can actually see</h2>
+<p class="muted">Built only from what this watcher collects: the connection table and the SSH journal. Not a full IDS. A flag here is a reason to look, not proof of an attack. Thresholds match the collector: a possible port scan is one source touching 20+ destination ports; repeated failed logins is 5+ from one source in 10 minutes.</p>
+<div id="idsBasic"></div>
+
+<h2>Recent connections (globe-ready log)</h2>
+<p class="muted">Newest first, last 100 records. The list scrolls inside its own box so it never pushes the page down.</p>
+<div class="simrow">
+  <button onclick="saveConns('json')">Save snapshot (JSON)</button>
+  <button onclick="saveConns('csv')">Save snapshot (CSV)</button>
+  <button class="ghost-btn" onclick="archiveConns()">Clear list (archives history)</button>
+</div>
+<p class="muted" id="connActions"></p>
+<div id="connTable"></div>
+
+<h2>Emergency reserve</h2>
+<p class="muted">Roy's rule: no matter how hard client loads push this box,
+2–5% of host CPU and memory stays free for emergencies — room to kill a
+runaway or buggy service, shut a VM down, or answer an attack. This panel
+only flags the reserve; it never kills, throttles, or restarts anything
+on its own. Numbers come from the same 5-minute Proxmox sample as the
+Host cards above, so they update on the same 60-second refresh.</p>
+<div id="reservePanel"><p class="muted">Loading…</p></div>
+
+<script>
+function fmtUptime(s) {
+  if (s === null || s === undefined) return "—";
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return (d ? d + "d " : "") + (h ? h + "h " : "") + m + "m";
+}
+function fmtBytes(n) {
+  if (n === null || n === undefined) return "—";
+  if (n < 1024) return n + " B";
+  if (n < 1048576) return (n / 1024).toFixed(1) + " KB";
+  if (n < 1073741824) return (n / 1048576).toFixed(1) + " MB";
+  return (n / 1073741824).toFixed(2) + " GB";
+}
+function fmtPct(v) { return (v === null || v === undefined) ? "—" : v + "%"; }
+function fmtGiB(n) {
+  if (n === null || n === undefined) return "—";
+  if (n < 1073741824) return (n / 1048576).toFixed(0) + " MiB";
+  return (n / 1073741824).toFixed(2) + " GiB";
+}
+// Proxmox-style semicircular gauge: the percent in the middle, the
+// absolute values underneath ("45% of 2 vCPU", "1.2 GiB of 4 GiB").
+// A stopped VM gets an empty dashed gauge — never a fake 0%.
+function gaugeSvg(pct, sub) {
+  const track = '<path d="M 8 50 A 40 40 0 0 1 88 50" fill="none" stroke="#2a2f3a" stroke-width="7" stroke-linecap="round"' + (pct === null ? ' stroke-dasharray="3 5"' : '') + '/>';
+  let val = "", label = "—";
+  if (pct !== null && pct !== undefined) {
+    const p = Math.max(0, Math.min(100, pct));
+    const a = (180 - 180 * p / 100) * Math.PI / 180;
+    const x = (48 + 40 * Math.cos(a)).toFixed(1), y = (50 - 40 * Math.sin(a)).toFixed(1);
+    val = '<path d="M 8 50 A 40 40 0 ' + (p > 50 ? 1 : 0) + ' 1 ' + x + ' ' + y + '" fill="none" stroke="#1f6feb" stroke-width="7" stroke-linecap="round"/>';
+    label = Math.round(p) + "%";
+  }
+  return '<span class="gauge"><svg viewBox="0 0 96 60" width="96" height="60">' + track + val
+    + '<text x="48" y="47" text-anchor="middle" class="g-pct">' + label + '</text></svg><div class="g-sub">' + sub + '</div></span>';
+}
+function cpuGauge(v) {
+  if (v.status !== "running") return gaugeSvg(null, "stopped");
+  if (v.cpu_percent === null || v.cpu_percent === undefined) return gaugeSvg(null, "starting…");
+  const vc = (v.vcpus !== null && v.vcpus !== undefined) ? v.vcpus : "?";
+  return gaugeSvg(v.cpu_percent, Math.round(v.cpu_percent) + "% of " + vc + " vCPU");
+}
+function memGauge(v) {
+  if (v.status !== "running") return gaugeSvg(null, "stopped");
+  if (v.mem_percent === null || v.mem_percent === undefined) return gaugeSvg(null, "starting…");
+  const total = (v.mem_total !== null && v.mem_total !== undefined) ? fmtGiB(v.mem_total) : "?";
+  let used;
+  if (v.mem_used !== null && v.mem_used !== undefined) used = fmtGiB(v.mem_used);
+  else if (v.mem_total !== null && v.mem_total !== undefined) used = fmtGiB(v.mem_percent / 100 * v.mem_total);
+  else used = "?";
+  return gaugeSvg(v.mem_percent, used + " of " + total);
+}
+function fmtTime(ts) { return new Date(ts * 1000).toLocaleString(); }
+function fmtMoney(n) { return "$" + (n === null || n === undefined ? "0.00" : Number(n).toFixed(2)); }
+function escHtml(s) {
+  return String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g, function (c) {
+    return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c];
+  });
+}
+// Small stroke device glyphs for the Black Mesh peer list — same
+// stroke style as the network-map artifact (rack server, laptop,
+// VM cube, flip phone, unknown). Drawn in the peer's status color
+// via the .peer-ico CSS color (green online, gray offline).
+function peerIcon(kind) {
+  const s = '<svg class="peer-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">';
+  if (kind === "rack") return s + '<rect x="4" y="3" width="16" height="18" rx="1"/><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><circle cx="7.5" cy="6" r="0.9" fill="currentColor" stroke="none"/><circle cx="7.5" cy="12" r="0.9" fill="currentColor" stroke="none"/><circle cx="7.5" cy="18" r="0.9" fill="currentColor" stroke="none"/></svg>';
+  if (kind === "laptop") return s + '<rect x="4" y="4" width="16" height="11" rx="1"/><line x1="2" y1="19" x2="22" y2="19"/><line x1="9" y1="15" x2="15" y2="15"/></svg>';
+  if (kind === "vm") return s + '<path d="M12 2 L21 7 V17 L12 22 L3 17 V7 Z"/><path d="M12 12 L21 7 M12 12 V22 M12 12 L3 7"/></svg>';
+  if (kind === "flip") return s + '<rect x="7" y="2" width="10" height="9" rx="1.5"/><rect x="7" y="13" width="10" height="9" rx="1.5"/><line x1="10" y1="6.5" x2="14" y2="6.5"/></svg>';
+  return s + '<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9.6 9.6 a2.5 2.5 0 1 1 3.6 2.2 c-.8.4-1.2.9-1.2 1.7"/><circle cx="12" cy="16.8" r="0.9" fill="currentColor" stroke="none"/></svg>';
+}
+
+// Left-rail cards (Earth-globe style): icon + label + big value + sub-line.
+const ICON_CONN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="2.4"/><circle cx="19" cy="6" r="2.4"/><circle cx="19" cy="18" r="2.4"/><path d="M7.2 10.8l9.6-3.6M7.2 13.2l9.6 3.6"/></svg>';
+const ICON_VM = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="7" rx="1"/><rect x="4" y="13" width="16" height="7" rx="1"/><circle cx="8" cy="7.5" r="1" fill="currentColor" stroke="none"/><circle cx="8" cy="16.5" r="1" fill="currentColor" stroke="none"/></svg>';
+const ICON_LOAD = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 15a8 8 0 1 1 16 0"/><path d="M12 15l4.5-5.5"/></svg>';
+const ICON_SHIELD = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V6z"/></svg>';
+function railCard(icon, label, big, sub) {
+  return '<div class="rail-card"><div class="rail-ic">' + icon + '</div><div class="rail-tx"><div class="rail-label">' + label + '</div><div class="rail-big">' + big + '</div><div class="rail-sub">' + sub + '</div></div></div>';
+}
+
+function drawChart(canvasId, samples, getValue, markers, opts) {
+  const cv = document.getElementById(canvasId);
+  const ctx = cv.getContext("2d");
+  const W = cv.width, H = cv.height;
+  const ymax = (opts && opts.ymax) || 100;
+  const unit = (opts && opts.unit) || "%";
+  const lineColor = (opts && opts.color) || "#5aa2ff";
+  ctx.clearRect(0, 0, W, H);
+  if (!samples.length) {
+    ctx.fillStyle = "#9aa4b2";
+    ctx.font = "16px sans-serif";
+    ctx.fillText("No samples yet — the collector has not written data.", 20, H / 2);
+    return;
+  }
+  const times = samples.map(s => s.ts);
+  const t0 = Math.min.apply(null, times), t1 = Math.max.apply(null, times);
+  const span = Math.max(t1 - t0, 1);
+  ctx.strokeStyle = "#2a2f3a";
+  ctx.beginPath();
+  for (let p = 0; p <= 100; p += 25) {
+    const y = H - 15 - (p / 100) * (H - 30);
+    ctx.moveTo(40, y); ctx.lineTo(W - 10, y);
+  }
+  ctx.stroke();
+  ctx.fillStyle = "#9aa4b2"; ctx.font = "12px sans-serif";
+  ctx.fillText(ymax + unit, 5, 20); ctx.fillText("0" + unit, 5, H - 15);
+  ctx.fillText(new Date(t0 * 1000).toLocaleString(), 40, H - 2);
+  // Checkpoint markers: vertical lines at start + offset.
+  markers.forEach(mk => {
+    if (mk.ts < t0 || mk.ts > t1) return;
+    const x = 40 + ((mk.ts - t0) / span) * (W - 50);
+    ctx.strokeStyle = "#ff6b6b";
+    ctx.beginPath(); ctx.moveTo(x, 10); ctx.lineTo(x, H - 15); ctx.stroke();
+    ctx.fillStyle = "#ff6b6b";
+    ctx.fillText(mk.label, x + 3, 20);
+  });
+  ctx.strokeStyle = lineColor; ctx.lineWidth = 2; ctx.beginPath();
+  let started = false;
+  samples.forEach(s => {
+    const v = getValue(s);
+    if (v === null || v === undefined) { started = false; return; }
+    const x = 40 + ((s.ts - t0) / span) * (W - 50);
+    const y = H - 15 - (Math.min(Math.max(v, 0), ymax) / ymax) * (H - 30);
+    if (!started) { ctx.moveTo(x, y); started = true; } else { ctx.lineTo(x, y); }
+  });
+  ctx.stroke(); ctx.lineWidth = 1;
+}
+
+const CHECKPOINTS = [
+  { label: "3h", offset: 3 * 3600 },
+  { label: "6h", offset: 6 * 3600 },
+  { label: "24h", offset: 24 * 3600 },
+  { label: "7d", offset: 7 * 24 * 3600 }
+];
+
+/* ---------------- Client globe — LIVE ---------------- */
+// Everything on this globe comes from the live feeds: the 5-minute
+// Proxmox/network samples and the 30-second live-connections snapshot.
+// Nothing here is faked. A VM node appears when the VM is running and
+// fades when it stops; an arc appears when a connection is live and
+// A public address arcs to its
+// real place on the map; a local address arcs to a point near Robstown
+// marked LOCAL; an address with no known place gets no arc at all.
+// Zoom: wheel, pinch, or the + / − buttons. Zoomed in, a VM node glows
+// while it has live connections, and each arc runs FROM that VM's node
+// to its peer (host traffic still arcs from the Robstown pin). The
+// The cards sit in a strip along the bottom of the globe scene,
+// side by side — never over the globe itself.
+
+const ROBSTOWN = { lat: 27.788, lon: -97.661, label: "R320 — Robstown, TX" };
+
+// Real node locations (Roy, Dec 2): each swarm node shows on the
+// globe where it physically is. Canonical config:
+// /var/lib/r320-watcher/peer-locations.json — keyed by mesh IP or
+// tailnet hostname. This embedded copy must be kept in sync with
+// that file until the dashboard can fetch it directly (that needs
+// a server route + a service restart, so not now). A node with an
+// entry is placed at its configured lat/lon; a mesh peer without
+// one keeps the old hashed offset near Robstown; a tailnet peer
+// without one gets no globe node at all — never guessed. The phone
+// has no live GPS feed, so it is shown at home base (Robstown).
+// All of Roy's nodes are at the hotel (601 East Ave A) right now.
+const PEER_LOCATIONS = {
+  "10.66.0.1": { lat: 27.789, lon: -97.662, label: "R320", place: "Hotel Brendle, Robstown, TX" },
+  "10.66.0.2": { lat: 27.789, lon: -97.662, label: "x390", place: "Hotel Brendle, Robstown, TX" },
+  "10.66.0.3": { lat: 27.789, lon: -97.662, label: "pi-lobby", place: "Hotel Brendle, Robstown, TX" },
+  "x390": { lat: 27.789, lon: -97.662, label: "x390", place: "Hotel Brendle, Robstown, TX", mesh_ip: "10.66.0.2" },
+  "danes-z-flip5": { lat: 27.789, lon: -97.662, label: "Roy's Z Flip5", place: "Hotel Brendle, Robstown, TX (home base — no live GPS feed)" },
+  "pi-lobby": { lat: 27.789, lon: -97.662, label: "pi-lobby", place: "Hotel Brendle, Robstown, TX", mesh_ip: "10.66.0.3", always_show: true }
+};
+function peerLocation(id) {
+  const e = PEER_LOCATIONS[id];
+  if (!e || typeof e.lat !== "number" || typeof e.lon !== "number") return null;
+  return { lat: e.lat, lon: e.lon, label: e.label || null, place: e.place || null };
+}
+// Real Earth texture (blue-marble day map, equirectangular). Verified
+// HTTP 200 from jsDelivr. Used by the 3D sphere and drawn as the map in
+// the 2D fallback. If it fails to load, both renderers keep their plain
+// dark globe — the page never goes blank.
+const EARTH_TEXTURE_URL = "https://cdn.jsdelivr.net/npm/three-globe@2.31.0/example/img/earth-blue-marble.jpg";
+let earthImg = null;
+(function loadEarthImg() {
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.onload = function () { earthImg = img; };
+  img.onerror = function () { earthImg = false; };
+  img.src = EARTH_TEXTURE_URL;
+})();
+// Fixed starfield for the 2D fallback (the 3D scene has real stars).
+const STARFIELD_2D = [];
+for (let i = 0; i < 140; i++) STARFIELD_2D.push({ x: Math.random(), y: Math.random(), a: 0.25 + Math.random() * 0.6 });
+
+// HTML labels over the 3D globe: crisp text, positioned every frame by
+// projecting the 3D point to the screen. Hidden when the point is on the
+// far side. The 2D fallback draws its labels on the canvas instead, so
+// the overlay is hidden there. Text is the real label (city, VM name) —
+// never a made-up number.
+let pinLabelEl = null;
+function makeLabelEl(text, color) {
+  const el = document.createElement("div");
+  el.className = "glabel";
+  el.style.borderColor = color;
+  const dot = document.createElement("span");
+  dot.className = "gdot";
+  dot.style.background = color;
+  el.appendChild(dot);
+  el.appendChild(document.createTextNode(text));
+  document.getElementById("globeLabels").appendChild(el);
+  return el;
+}
+function projectLabel(lat, lon, el, opacity) {
+  if (!globe3D || !el) return null;
+  const v = llToVec3(lat, lon, globe3D.R);
+  v.applyEuler(globe3D.group.rotation);
+  if (v.z < 0.08) return null;
+  const p = v.clone().project(globe3D.camera);
+  const cv = document.getElementById("globeCanvas");
+  const x = (p.x * 0.5 + 0.5) * cv.clientWidth;
+  const y = (-p.y * 0.5 + 0.5) * cv.clientHeight;
+  return { el, x, y, opacity: Math.max(0, Math.min(1, opacity)) };
+}
+// Label spacing: how close two labels may sit before the
+// lower-priority one is hidden. Wide when zoomed out (labels pile
+// up near Robstown), tight when zoomed in (the same places spread
+// apart on screen).
+function labelSpacing() {
+  if (globeMode === "2d") return zoom2d >= 2.5 ? { dx: 30, dy: 14 } : zoom2d > 1 ? { dx: 48, dy: 18 } : { dx: 64, dy: 22 };
+  const d = globe3D ? globe3D.camDist : CAM_DEFAULT;
+  return d >= 3.0 ? { dx: 64, dy: 22 } : d >= 2.3 ? { dx: 48, dy: 18 } : { dx: 30, dy: 14 };
+}
+// Label stagger: when labels would land on top of each other, nudge
+// the newcomer up or down instead of hiding it, so a tight cluster
+// (the local addresses around Robstown) still shows every label,
+// fanned out like a list. Tries the anchor first, then one line
+// below, one above, two below, two above, and so on, up to 3 lines
+// each way. Returns the y to use, or null when no slot fits.
+function findLabelSlot(x, y, shown, sp, minY, maxY) {
+  const steps = [0, 1, -1, 2, -2, 3, -3];
+  for (let i = 0; i < steps.length; i++) {
+    const yy = y + steps[i] * sp.dy;
+    if (yy < minY || yy > maxY) continue;
+    if (!shown.some(s => Math.abs(s.x - x) < sp.dx && Math.abs(s.y - yy) < sp.dy)) return yy;
+  }
+  return null;
+}
+
+function positionGlobeLabels() {
+  const box = document.getElementById("globeLabels");
+  if (globeMode !== "3d" || !globe3D) { box.style.display = "none"; return; }
+  box.style.display = "block";
+  // Project everything, then thin out: pin first, then VM nodes,
+  // then arcs (busiest first). A label that lands too close to one
+  // already shown is nudged by the stagger until the next frame —
+  // zooming in spreads them out and they come back.
+  //
+  // Label lifecycle (Roy, Dec 2): a label element exists only while
+  // its thing is on screen. An entry dropped by a filter, the Locals
+  // toggle, or a replay frame, and an entry rotated to the far side,
+  // has its element REMOVED from the DOM here — not just hidden —
+  // and it is recreated the frame the thing is visible again, so a
+  // stale label can never linger after what it describes is gone.
+  // The one exception is crowding: a label with no free slot is
+  // hidden (display:none) but kept, because removing it would churn
+  // the DOM every frame while the cluster is tight. The pin label
+  // is the same: the pin never goes away, so it is hidden, not
+  // removed, on the rare frame it rotates to the far side.
+  function ensureLabel(entry, text, color) {
+    if (!entry.labelEl) {
+      entry.labelEl = makeLabelEl(text, color);
+      setLabelText(entry.labelEl, text);
+    }
+    return entry.labelEl;
+  }
+  function dropLabel(entry) {
+    if (entry.labelEl) { entry.labelEl.remove(); entry.labelEl = null; }
+  }
+  const placed = [];
+  arcMap.forEach(a => {
+    if (!arcVisible(a)) { dropLabel(a); return; }
+    if (a.mesh) { dropLabel(a); return; } // Mesh arcs share their node's label — one label per mesh node.
+    const el = ensureLabel(a, a.label, a.color);
+    const p = projectLabel(a.lat, a.lon, el, a.opacity);
+    if (!p) { dropLabel(a); return; }
+    placed.push({ el: el, p: p, pr: 2, ord: -(a.count || 1) });
+  });
+  nodeMap.forEach(n => {
+    if (!nodeVisible(n)) { dropLabel(n); return; }
+    const el = ensureLabel(n, n.label, n.color);
+    const p = projectLabel(n.lat, n.lon, el, n.opacity);
+    if (!p) { dropLabel(n); return; }
+    placed.push({ el: el, p: p, pr: 1, ord: 0 });
+  });
+  if (pinLabelEl) {
+    const p = projectLabel(ROBSTOWN.lat, ROBSTOWN.lon, pinLabelEl, 1);
+    if (p) placed.push({ el: pinLabelEl, p: p, pr: 0, ord: 0 });
+    else pinLabelEl.style.display = "none";
+  }
+  const sp = labelSpacing();
+  const shown = [];
+  placed.sort((a, b) => (a.pr - b.pr) || (a.ord - b.ord));
+  const cvH = document.getElementById("globeCanvas").clientHeight || 460;
+  placed.forEach(item => {
+    const p = item.p;
+    const slotY = findLabelSlot(p.x, p.y, shown, sp, 10, cvH - 10);
+    if (slotY === null) { p.el.style.display = "none"; return; }
+    shown.push({ x: p.x, y: slotY });
+    p.el.style.display = "block";
+    p.el.style.left = p.x + "px";
+    p.el.style.top = slotY + "px";
+    p.el.style.opacity = p.opacity;
+  });
+}
+
+// Orphan sweep (Roy, Dec 2): every few seconds, prune any label
+// element in the overlay that no live pin, arc, or node owns — a
+// backstop so no label can linger after its entry was dropped by
+// any path (close, stop, filter, replay, far side).
+function pruneOrphanLabels() {
+  const box = document.getElementById("globeLabels");
+  if (!box) return;
+  const live = new Set();
+  if (pinLabelEl) live.add(pinLabelEl);
+  arcMap.forEach(a => { if (a.labelEl) live.add(a.labelEl); });
+  nodeMap.forEach(n => { if (n.labelEl) live.add(n.labelEl); });
+  Array.from(box.children).forEach(el => {
+    if (el.classList && el.classList.contains("glabel") && !live.has(el)) el.remove();
+  });
+}
+setInterval(pruneOrphanLabels, 5000);
+
+// The label div holds a dot span + a text node; this swaps the text only.
+function setLabelText(el, text) { if (el && el.childNodes[1]) el.childNodes[1].nodeValue = text; }
+// Arc label: where it goes, plus how many connections share that arc.
+function arcLabelText(a) { return a.count > 1 ? a.labelBase + " ×" + a.count : a.labelBase; }
+// VM node label: name, how long it has been up, live CPU, and how
+// many live connections it has right now (only when it has any).
+function nodeLabelText(v) {
+  const mv = allVms().find(x => String(x.vmid) === String(v.vmid));
+  const up = (!mv || mv.status !== "running") ? null
+    : (mv.uptime_seconds === null || mv.uptime_seconds === undefined ? "starting…" : fmtUptime(mv.uptime_seconds));
+  const cpu = (v.cpu_percent === null || v.cpu_percent === undefined) ? "—" : v.cpu_percent.toFixed(0) + "%";
+  const feed = sceneFeed();
+  const n = feed.available ? feed.connections.filter(c => String(c.vm) === String(v.vmid)).length : 0;
+  return "VM " + v.vmid + " — " + (v.name || ("VM " + v.vmid)) + (up ? " · up " + up : "") + " · CPU " + cpu
+    + (n ? " · " + n + " conn" + (n > 1 ? "s" : "") : "");
+}
+const CLIENT_PALETTE = ["#22d3ee", "#f472b6", "#a3e635", "#facc15", "#c084fc", "#fb923c"];
+const HOST_COLOR = "#e6e9ee";
+const UNATTR_COLOR = "#9aa4b2";
+
+let lastReal = { host: null, vms: [], conns: [], hist: [], ledger: { entries: [], total_usd: 0 }, netFlags: [], sampleTs: 0, vnc: null, power: null, demoRates: null, demoLedger: null };
+let lastLive = { ts: 0, connections: [], vms: [], available: false };
+// Globe filters: what the scene shows. "all" = everything (the
+// current view: VM nodes, connection arcs, Matrix event pins);
+// "vms" = only VM nodes and their connections; "vm:<id>" = only
+// that one VM and its connections; "mesh" = only the Black Mesh
+// nodes (mesh peers + their links) and the latest Matrix event
+// from each mesh node. Clicking the active chip again, or "All",
+// clears back to everything. The mesh layer is opt-in: in "all"
+// the mesh nodes stay hidden so the view Roy knows does not
+// change, while Matrix pins always show (they are event notes,
+// not topology). The choice sticks in localStorage, same as the
+// Locals toggle. Locals toggle: hide the local-network markers
+// (and their arcs and labels) from the globe. The rail still
+// counts them — only the globe hides them. Default ON.
+let showLocals = true;
+try { if (localStorage.getItem("r320-show-locals") === "0") showLocals = false; } catch (e) { /* private mode: stay ON */ }
+const MESH_COLOR = "#7ee2a0";
+const MATRIX_COLOR = "#f472b6";
+let globeFilter = { mode: "all", vmid: null };
+function saveGlobeFilter() {
+  try { localStorage.setItem("r320-globe-filter", JSON.stringify(globeFilter)); } catch (e) { /* private mode */ }
+}
+try {
+  const saved = JSON.parse(localStorage.getItem("r320-globe-filter") || "null");
+  if (saved && (saved.mode === "all" || saved.mode === "vms" || saved.mode === "mesh"
+      || (saved.mode === "vm" && saved.vmid !== null && saved.vmid !== undefined)))
+    globeFilter = { mode: saved.mode, vmid: saved.vmid || null };
+} catch (e) { /* private mode or stale value: stay on "all" */ }
+function arcVisible(a) {
+  if (globeFilter.mode === "mesh") return !!a.mesh;
+  if (a.local && !showLocals) return false;
+  if (globeFilter.mode === "all") return !a.mesh;
+  if (globeFilter.mode === "vms") return !a.mesh && a.vmId !== null && a.vmId !== undefined;
+  if (globeFilter.mode === "vm") return !a.mesh && a.vmId !== null && String(a.vmId) === String(globeFilter.vmid);
+  return !a.mesh;
+}
+function nodeVisible(n) {
+  if (globeFilter.mode === "mesh") return !!n.mesh || (!!n.matrix && !!n.meshNode);
+  if (globeFilter.mode === "all") return !n.mesh;
+  if (globeFilter.mode === "vms") return !n.mesh && !n.matrix;
+  if (globeFilter.mode === "vm") return !n.mesh && !n.matrix && String(n.vmid) === String(globeFilter.vmid);
+  return !n.mesh;
+}
+// Mesh node set, live from the same swarm data the Black Mesh card
+// reads (wg show peers on the R320, via the 5-minute collect).
+// Nothing is hardcoded: a node that joins later appears here on
+// the next collect. Mesh IPs only — friendly names need the mesh
+// controller's peer registry, which has no route yet.
+function meshIpSet() {
+  const sw = (lastReal.host && lastReal.host.swarm) || {};
+  const wg = sw.wireguard || {};
+  const set = new Set();
+  if (wg.joined && wg.ip) set.add(wg.ip);
+  (wg.peers_list || []).forEach(function (p) { if (p.mesh_ip) set.add(p.mesh_ip); });
+  return set;
+}
+// A Matrix event's globe point. Numeric lat/lon in the feed wins;
+// "Robstown, TX" is the known pin (offset so it does not sit on
+// top of the host pin); any other place gets no pin — never guessed.
+function matrixPoint(ev) {
+  const nd = (ev && ev.node) || {};
+  if (typeof nd.lat === "number" && typeof nd.lon === "number") return { lat: nd.lat, lon: nd.lon };
+  if (typeof nd.location === "string" && /robstown/i.test(nd.location))
+    return localPoint("matrix:" + (nd.name || "node"));
+  return null;
+}
+function matrixLabel(ev) {
+  const nd = (ev && ev.node) || {};
+  const name = nd.name || "unknown node";
+  let text = String((ev && ev.text) || "").trim();
+  if (text.length > 40) text = text.slice(0, 37) + "…";
+  // No "(no text)" placeholder ever: without text there is no pin at
+  // all (the loop above skips textless events); the label is just the name.
+  let label = name + (text ? ' — "' + text + '"' : "");
+  if (ev && ev.verified_identity) label += " · ✓ " + ev.verified_identity;
+  else if (ev && ev.claimed_identity) label += " · CLAIMED: " + ev.claimed_identity;
+  return label;
+}
+// Replay: a rolling buffer of live snapshots (the 30-second sampler,
+// polled every 10 seconds, so a frame lands roughly every 30s).
+// 40 frames is about the last 20 minutes. While replaying, the
+// scene draws from the chosen frame and live updates pause;
+// "Back to live" resumes the live feed. Nothing is faked: with
+// fewer than 2 frames the replay button stays disabled and says so.
+const REPLAY_MAX_FRAMES = 40;
+let replayBuffer = [];
+let replay = { active: false, idx: 0, playing: false, timer: null };
+function sceneFeed() {
+  if (replay.active && replayBuffer.length) {
+    const f = replayBuffer[Math.max(0, Math.min(replay.idx, replayBuffer.length - 1))];
+    return { ts: f.ts, connections: f.connections, vms: f.vms, available: f.available };
+  }
+  return lastLive;
+}
+let liveFails = 0;
+let globe3D = null;   // {renderer, scene, camera, group, ...} once Three.js is up
+let globeMode = null; // "3d" or "2d"
+let globeLoopStarted = false;
+let globeSpinPaused = false; // pause button: globe spins by default
+// Zoom state. 3D: camera distance (smaller = closer). 2D: map scale
+// around Robstown. Both clamped so the globe can never be lost.
+const CAM_DEFAULT = 3.4, CAM_MIN = 1.25, CAM_MAX = 4.6;
+const ZOOM2D_MIN = 1, ZOOM2D_MAX = 8;
+let zoom2d = 1;
+function clampZoom(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+// Marker size vs camera distance: the pin/node/pulse dots are
+// world-space spheres, so at the closest zoom they grow into giant
+// blobs that cover the map. Scale them with the camera distance so
+// they stay about the same size on screen (1.0 at the default view).
+function markerScale() {
+  if (globeMode !== "3d" || !globe3D) return 1;
+  return Math.max(0.35, Math.min(1.4, globe3D.camDist / CAM_DEFAULT));
+}
+
+// Live scene, shared by the 3D and 2D renderers. Opacity eases toward
+// target every animation frame, so arrivals fade in and departures fade out.
+const arcMap = new Map();  // key -> {vm, src, dst, lat, lon, local, color, count, label, opacity, target, line, dot}
+const nodeMap = new Map(); // vmid -> {vmid, name, cpu, mem, color, lat, lon, opacity, target, dot, ring}
+// Debug/test handle: the live scene is inspectable from the console.
+window.__globeLive = { arcs: arcMap, nodes: nodeMap, pruneLabels: function () { pruneOrphanLabels(); },
+  live: function () { return lastLive; }, real: function () { return lastReal; } };
+
+function median(nums) {
+  if (!nums.length) return null;
+  const s = nums.slice().sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+function hashStr(s) {
+  let h = 0;
+  const t = String(s);
+  for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0;
+  return h;
+}
+
+function vmColor(vmid) {
+  return CLIENT_PALETTE[hashStr(vmid) % CLIENT_PALETTE.length];
+}
+
+function arcColor(vm) {
+  if (vm === "host") return HOST_COLOR;
+  if (vm === "unattributed" || vm === null || vm === undefined) return UNATTR_COLOR;
+  return vmColor(vm);
+}
+
+// A local destination has no place on the map. It gets a fixed point
+// near Robstown, chosen from a hash of the address so it never jumps.
+function localPoint(dst) {
+  const a = (hashStr(dst) % 360) * Math.PI / 180;
+  return { lat: ROBSTOWN.lat + 5.5 * Math.sin(a), lon: ROBSTOWN.lon + 7 * Math.cos(a) };
+}
+
+// A VM runs on the R320 itself, so its node sits exactly on the
+// Robstown pin — the same lat/lon as the server, never spread.
+// Only the label is offset, by the stagger in positionGlobeLabels,
+// so the dots are truthful and the labels still fan out.
+function nodePoint(vmid) {
+  return { lat: ROBSTOWN.lat, lon: ROBSTOWN.lon };
+}
+
+// VMs from the live feed when it is up, else the 5-minute sample.
+function liveVms() {
+  const feed = sceneFeed();
+  if (feed.available && feed.vms) return feed.vms;
+  return lastReal.vms || [];
+}
+
+// Real attack-pattern check, visual only. A running VM is flagged when it
+// fans out to many destinations right now, or its network-out in the
+// latest 5-minute sample is far above its own median (cumulative counters).
+function computeRealFlags(conns, vms, hist) {
+  const flags = [];
+  // Known scheduled burst, not an attack: the load test's hourly network
+  // burst (VM 101 runs iperf3 to VM 100, top of the hour, UTC minute 0-4)
+  // spikes both VMs' net-out every hour. Skip the spike flag for those
+  // two VMs when the latest sample falls in that window (UTC minute 0-9,
+  // allowing for the 5-minute sample boundary). Fan-out is still checked.
+  var burstWindow = false;
+  if (hist && hist.length) {
+    var latestTs = hist[hist.length - 1].ts;
+    if (latestTs) { var mm = new Date(latestTs * 1000).getUTCMinutes(); burstWindow = (mm >= 0 && mm <= 9); }
+  }
+  const running = (vms || []).filter(v => v.status === "running");
+  running.forEach(v => {
+    const vc = (conns || []).filter(c => String(c.vm) === String(v.vmid));
+    const dests = new Set(vc.map(c => c.dst));
+    if (dests.size > 25) {
+      flags.push({ vmid: v.vmid, kind: "fan-out",
+        text: "VM " + v.vmid + " is talking to " + dests.size +
+          " different addresses right now — possible fan-out." });
+    }
+    // Byte spike vs own baseline: per-sample deltas of the cumulative counter.
+    const deltas = [];
+    let prev = null;
+    (hist || []).forEach(s => {
+      const hv = (s.vms || []).find(x => String(x.vmid) === String(v.vmid));
+      if (!hv || hv.net_out_bytes === null || hv.net_out_bytes === undefined) { prev = null; return; }
+      if (prev !== null && hv.net_out_bytes >= prev) deltas.push(hv.net_out_bytes - prev);
+      prev = hv.net_out_bytes;
+    });
+    if (deltas.length >= 6 && !(burstWindow && (String(v.vmid) === "100" || String(v.vmid) === "101"))) {
+      const latestDelta = deltas[deltas.length - 1];
+      const base = median(deltas.slice(0, -1));
+      if (base !== null && base > 0 && latestDelta > 5 * base) {
+        flags.push({ vmid: v.vmid, kind: "spike",
+          text: "VM " + v.vmid + " pushed " + fmtBytes(latestDelta) +
+            " out in the last sample, over 5× its own median of " + fmtBytes(base) + "." });
+      }
+    }
+  });
+  return flags;
+}
+
+function buildGlobeState() {
+  const entries = (lastReal.ledger && lastReal.ledger.entries) || [];
+  const byName = {};
+  entries.forEach((e, i) => {
+    const key = e.client || ("Client " + (i + 1));
+    if (!byName[key]) {
+      byName[key] = { name: key, color: e.color || CLIENT_PALETTE[Object.keys(byName).length % CLIENT_PALETTE.length],
+        lat: e.location ? e.location.lat : null, lon: e.location ? e.location.lon : null,
+        place: e.location ? (e.location.label || "location unknown") : "location unknown",
+        vms: [], amount_usd: 0 };
+    }
+    if (e.vmid !== undefined && e.vmid !== null) byName[key].vms.push(e.vmid);
+    byName[key].amount_usd += Number(e.amount_usd || 0);
+  });
+  const running = liveVms().filter(v => v.status === "running");
+  const runningIds = new Set(running.map(v => String(v.vmid)));
+  // Clients count as connected when they have a VM running right now.
+  const clients = Object.values(byName).filter(c =>
+    c.vms.some(vmid => runningIds.has(String(vmid))));
+  const unassigned = running.filter(v =>
+    !Object.values(byName).some(c => c.vms.some(vmid => String(vmid) === String(v.vmid))));
+  if (unassigned.length) {
+    clients.push({ name: "Unassigned", color: "#9aa4b2", lat: null, lon: null,
+      place: "no client on file", vms: unassigned.map(v => v.vmid), amount_usd: 0 });
+  }
+  const money = (lastReal.ledger && lastReal.ledger.total_usd !== undefined)
+    ? Number(lastReal.ledger.total_usd)
+    : entries.reduce((s, e) => s + Number(e.amount_usd || 0), 0);
+  const feed = sceneFeed();
+  const conns = feed.available ? feed.connections : [];
+  const pub = conns.filter(c => !c.local && c.lat !== null && c.lat !== undefined);
+  const loc = conns.filter(c => c.local);
+  const unk = conns.filter(c => !c.local && (c.lat === null || c.lat === undefined));
+  const flags = computeRealFlags(conns, liveVms(), lastReal.hist)
+    .map(f => ({ vmid: f.vmid, client: null, text: f.text }));
+  const nowSec = Math.floor(Date.now() / 1000);
+  return { clients, vmsRunning: running.length,
+    vmTotal: liveVms().length,
+    moneyUsd: money, flags,
+    liveAvailable: feed.available,
+    liveCount: conns.length, publicCount: pub.length, localCount: loc.length,
+    unknownCount: unk.length,
+    liveStale: !replay.active && feed.available && (nowSec - feed.ts > 90) };
+}
+
+function llToVec3(lat, lon, r) {
+  const phi = (90 - lat) * Math.PI / 180;
+  const theta = (lon + 180) * Math.PI / 180;
+  return new THREE.Vector3(
+    -r * Math.sin(phi) * Math.cos(theta),
+    r * Math.cos(phi),
+    r * Math.sin(phi) * Math.sin(theta));
+}
+
+// Group live connections by peer address: one arc per unique
+// address, however many connections share it. The representative
+// connection (most connections to that address, first-seen wins
+// ties) sets the arc's origin and color; the count is the total
+// across the group, so the label reads e.g. "192.168.1.187 x3".
+// Public connections with no known place are skipped — they get
+// no arc, as before.
+function groupConnsByDst(conns) {
+  const byDst = new Map();
+  (conns || []).forEach(c => {
+    if (!c.local && (c.lat === null || c.lat === undefined)) return;
+    const g = byDst.get(c.dst);
+    if (g) { g.conns.push(c); g.total += (c.count || 1); }
+    else byDst.set(c.dst, { dst: c.dst, conns: [c], total: c.count || 1 });
+  });
+  const groups = [];
+  byDst.forEach(g => {
+    let rep = g.conns[0];
+    g.conns.forEach(c => { if ((c.count || 1) > (rep.count || 1)) rep = c; });
+    groups.push({ dst: g.dst, rep: rep, total: g.total });
+  });
+  return groups;
+}
+
+// Reconcile the live scene with the latest live feed. New arcs/nodes
+// start at opacity 0 and fade in; gone ones get target 0 and fade out.
+function syncLiveScene() {
+  const seenArcs = new Set();
+  const feed = sceneFeed();
+  groupConnsByDst(feed.available ? feed.connections : []).forEach(g => {
+    const c = g.rep; // representative connection for this address
+    const key = "dst|" + g.dst;
+    seenArcs.add(key);
+    const pt = c.local ? localPoint(c.dst) : { lat: c.lat, lon: c.lon };
+    // A VM's own connection arcs FROM that VM's node, not from
+    // the pin. Host and unattributed traffic still arcs from
+    // the Robstown pin.
+    const vmId = (c.vm !== "host" && c.vm !== "unattributed" && c.vm !== null && c.vm !== undefined) ? String(c.vm) : null;
+    const origin = vmId ? nodePoint(vmId) : ROBSTOWN;
+    let a = arcMap.get(key);
+    if (!a) {
+      a = { vm: c.vm, vmId: vmId, src: c.src, dst: c.dst, lat: pt.lat, lon: pt.lon,
+        ox: origin.lat, oy: origin.lon,
+        local: !!c.local, color: arcColor(c.vm), count: g.total,
+        labelBase: c.local ? c.dst : (c.city || c.dst),
+        label: c.local ? c.dst : (c.city || c.dst),
+        opacity: 0, target: 0.9, line: null, dot: null, labelEl: null, curve: null, pulseT: Math.random() };
+      arcMap.set(key, a);
+      a.labelEl = makeLabelEl(a.label, a.color);
+      a.label = arcLabelText(a);
+      setLabelText(a.labelEl, a.label);
+    } else {
+      a.count = g.total;
+      a.label = arcLabelText(a);
+      setLabelText(a.labelEl, a.label);
+      a.target = 0.9;
+    }
+  });
+  // Black Mesh layer: mesh links from the live swarm data (same data
+  // as the Black Mesh card). Each WireGuard peer gets an arc from the
+  // Robstown pin to its real location when one is configured in
+  // PEER_LOCATIONS, else to a fixed offset point near Robstown
+  // (localPoint, hashed by mesh IP). The R320 itself is the pin, so
+  // it gets links but no extra marker. These arcs only show in mesh
+  // mode (arcVisible).
+  const swMesh = (lastReal.host && lastReal.host.swarm) || {};
+  const wgMesh = swMesh.wireguard || {};
+  const seenMesh = new Set();
+  if (wgMesh.joined) {
+    (wgMesh.peers_list || []).forEach(function (p) {
+      if (!p.mesh_ip) return;
+      const key = "mesh|" + p.mesh_ip;
+      seenMesh.add(key);
+      seenArcs.add(key);
+      const _loc = peerLocation(p.mesh_ip);
+      const pt = _loc ? { lat: _loc.lat, lon: _loc.lon } : localPoint("mesh:" + p.mesh_ip);
+      let a = arcMap.get(key);
+      if (!a) {
+        a = { mesh: true, vm: null, vmId: null, src: "r320", dst: p.mesh_ip,
+          lat: pt.lat, lon: pt.lon, ox: ROBSTOWN.lat, oy: ROBSTOWN.lon,
+          local: false, color: MESH_COLOR, count: 1,
+          labelBase: "mesh " + p.mesh_ip, label: "",
+          opacity: 0, target: 0.9, line: null, dot: null, labelEl: null,
+          curve: null, pulseT: Math.random() };
+        arcMap.set(key, a);
+        // No label on a mesh arc: the mesh node at the same point
+        // already labels the peer. One label per mesh node.
+      } else {
+        a.target = 0.9;
+      }
+    });
+  }
+  arcMap.forEach((a, key) => { if (a.mesh && !seenMesh.has(key)) a.target = 0; });
+  arcMap.forEach((a, key) => { if (!seenArcs.has(key)) a.target = 0; });
+  const seenNodes = new Set();
+  liveVms().filter(v => v.status === "running").forEach(v => {
+    const key = String(v.vmid);
+    seenNodes.add(key);
+    const pt = nodePoint(v.vmid);
+    let n = nodeMap.get(key);
+    if (!n) {
+      n = { vmid: v.vmid, name: v.name || ("VM " + v.vmid), cpu: v.cpu_percent, mem: v.mem_percent,
+        color: vmColor(v.vmid), lat: pt.lat, lon: pt.lon, opacity: 0, target: 1, dot: null, ring: null, labelEl: null };
+      nodeMap.set(key, n);
+      n.labelEl = makeLabelEl("VM " + n.vmid + " — " + n.name, n.color);
+      n.label = nodeLabelText(v);
+      setLabelText(n.labelEl, n.label);
+    } else {
+      n.name = v.name || n.name;
+      n.cpu = v.cpu_percent; n.mem = v.mem_percent;
+      n.label = nodeLabelText(v);
+      setLabelText(n.labelEl, n.label);
+      n.target = 1;
+    }
+  });
+  // Black Mesh nodes + Matrix event pins, from the same live data.
+  // Mesh peer nodes sit at their configured location when one is
+  // set in PEER_LOCATIONS, else at the same offset points as their
+  // arcs.
+  // Matrix pins sit at their node's location (Robstown offset for
+  // r320) and carry the latest reply text; a claimed name is marked
+  // CLAIMED, a verified name only when verified_identity is set.
+  // Matrix pins show in "all" and in mesh mode (mesh nodes only
+  // there); mesh nodes show in mesh mode only (nodeVisible).
+  if (wgMesh.joined) {
+    (wgMesh.peers_list || []).forEach(function (p) {
+      if (!p.mesh_ip) return;
+      const nkey = "mesh:" + p.mesh_ip;
+      seenNodes.add(nkey);
+      const _loc = peerLocation(p.mesh_ip);
+      const pt = _loc ? { lat: _loc.lat, lon: _loc.lon } : localPoint("mesh:" + p.mesh_ip);
+      const _label = (_loc && _loc.label) || ("mesh " + p.mesh_ip);
+      let n = nodeMap.get(nkey);
+      if (!n) {
+        n = { mesh: true, vmid: null, name: "mesh " + p.mesh_ip, color: MESH_COLOR,
+          lat: pt.lat, lon: pt.lon, opacity: 0, target: 1, dot: null, ring: null, labelEl: null };
+        nodeMap.set(nkey, n);
+        n.label = _label;
+        n.labelEl = makeLabelEl(n.label, n.color);
+      } else {
+        n.lat = pt.lat; n.lon = pt.lon;
+        n.label = _label;
+        setLabelText(n.labelEl, n.label);
+        n.target = 1;
+      }
+    });
+  }
+  // Located swarm nodes (Roy, Dec 2): tailnet peers with a
+  // configured location get a globe node — the phone shows at home
+  // base (no live GPS feed) — and configured nodes flagged
+  // always_show appear even before they join as a peer (pi-lobby).
+  // A tailnet peer already covered by a mesh node (x390) is
+  // skipped, and a peer with no configured location gets no node
+  // at all — never guessed. These are mesh-family nodes: they show
+  // in the Black Mesh globe view, like every other swarm node.
+  (function () {
+    const tsPeers = (((lastReal.host || {}).swarm || {}).tailscale || {}).peers_list || [];
+    const meshIps = meshIpSet();
+    tsPeers.forEach(function (tp) {
+      if (!tp || tp.this_node || !tp.name) return;
+      const loc = peerLocation(tp.name);
+      if (!loc) return;
+      const cfg = PEER_LOCATIONS[tp.name] || {};
+      if (cfg.mesh_ip && meshIps.has(cfg.mesh_ip)) return;
+      const nkey = "tail:" + tp.name;
+      seenNodes.add(nkey);
+      const label = loc.label || tp.shorthand || tp.name;
+      let n = nodeMap.get(nkey);
+      if (!n) {
+        n = { mesh: true, vmid: null, name: tp.name, color: MESH_COLOR,
+          lat: loc.lat, lon: loc.lon, opacity: 0, target: 1, dot: null, ring: null, labelEl: null };
+        nodeMap.set(nkey, n);
+        n.label = label;
+        n.labelEl = makeLabelEl(label, n.color);
+      } else {
+        n.lat = loc.lat; n.lon = loc.lon; n.label = label;
+        setLabelText(n.labelEl, label);
+        n.target = 1;
+      }
+    });
+    Object.keys(PEER_LOCATIONS).forEach(function (id) {
+      const cfg = PEER_LOCATIONS[id];
+      if (!cfg || !cfg.always_show) return;
+      if (cfg.mesh_ip && meshIps.has(cfg.mesh_ip)) return;
+      const loc = peerLocation(id);
+      if (!loc) return;
+      const nkey = cfg.mesh_ip ? ("mesh:" + cfg.mesh_ip) : ("loc:" + id);
+      seenNodes.add(nkey);
+      const label = loc.label || id;
+      let n = nodeMap.get(nkey);
+      if (!n) {
+        n = { mesh: true, vmid: null, name: id, color: MESH_COLOR,
+          lat: loc.lat, lon: loc.lon, opacity: 0, target: 1, dot: null, ring: null, labelEl: null };
+        nodeMap.set(nkey, n);
+        n.label = label;
+        n.labelEl = makeLabelEl(label, n.color);
+      } else {
+        n.lat = loc.lat; n.lon = loc.lon; n.label = label;
+        setLabelText(n.labelEl, label);
+        n.target = 1;
+      }
+    });
+  })();
+  const mxSet = meshIpSet();
+  const mxFeed = (lastReal.host && lastReal.host.matrix_inputs) || {};
+  (mxFeed.events || []).forEach(function (ev) {
+    const pt = matrixPoint(ev);
+    if (!pt) return;
+    // No pin without text: a dismiss/timeout event has nothing to show.
+    // The first pin appears only with the first real reply.
+    if (!ev.text || !String(ev.text).trim()) return;
+    const nodeName = (ev.node && ev.node.name) || "unknown node";
+    const nkey = "matrix:" + nodeName;
+    seenNodes.add(nkey);
+    const label = matrixLabel(ev);
+    let n = nodeMap.get(nkey);
+    if (!n) {
+      n = { matrix: true, meshNode: !!(ev.node && ev.node.mesh_ip && mxSet.has(ev.node.mesh_ip)),
+        vmid: null, name: nodeName, color: MATRIX_COLOR,
+        lat: pt.lat, lon: pt.lon, opacity: 0, target: 1, dot: null, ring: null, labelEl: null };
+      nodeMap.set(nkey, n);
+      n.label = label;
+      n.labelEl = makeLabelEl(label, n.color);
+    } else {
+      n.meshNode = !!(ev.node && ev.node.mesh_ip && mxSet.has(ev.node.mesh_ip));
+      n.label = label;
+      setLabelText(n.labelEl, label);
+      n.target = 1;
+    }
+  });
+  nodeMap.forEach((n, key) => { if (!seenNodes.has(key)) n.target = 0; });
+}
+
+function initGlobe3D() {
+  if (!window.THREE) return false;
+  try {
+    const cv = document.getElementById("globeCanvas");
+    const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+    const W = cv.clientWidth || 1000, H = 420;
+    renderer.setSize(W, H, false);
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(38, W / H, 0.1, 100);
+    camera.position.z = 3.4;
+    const group = new THREE.Group();
+    scene.add(group);
+    const R = 1;
+    // Real Earth: the blue-marble day texture. If it fails to load (no
+    // internet in this browser), the solid sphere stays — the globe
+    // never goes blank.
+    const sphere = new THREE.Mesh(
+      new THREE.SphereGeometry(R, 64, 64),
+      new THREE.MeshBasicMaterial({ color: 0x0e2a4a, transparent: true, opacity: 0.96 }));
+    group.add(sphere);
+    const texLoader = new THREE.TextureLoader();
+    texLoader.setCrossOrigin("anonymous");
+    texLoader.load(EARTH_TEXTURE_URL, function (tex) {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      sphere.material.map = tex;
+      sphere.material.color.set(0xffffff);
+      sphere.material.needsUpdate = true;
+    });
+    // Atmosphere: two glow shells for the rim light in the photo.
+    const glow = new THREE.Mesh(
+      new THREE.SphereGeometry(R * 1.06, 48, 48),
+      new THREE.MeshBasicMaterial({ color: 0x1f6feb, transparent: true, opacity: 0.08, side: THREE.BackSide }));
+    group.add(glow);
+    const glow2 = new THREE.Mesh(
+      new THREE.SphereGeometry(R * 1.16, 48, 48),
+      new THREE.MeshBasicMaterial({ color: 0x4aa3ff, transparent: true, opacity: 0.07, side: THREE.BackSide }));
+    group.add(glow2);
+    // Starfield behind the globe (in the scene, not the group — it does
+    // not spin with the Earth).
+    const starCount = 900;
+    const starPos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const sv = new THREE.Vector3(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).normalize()
+        .multiplyScalar(6 + Math.random() * 14);
+      starPos[i * 3] = sv.x; starPos[i * 3 + 1] = sv.y; starPos[i * 3 + 2] = sv.z;
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
+    scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.03, transparent: true, opacity: 0.85 })));
+    // Robstown pin, created once — never rebuilt.
+    const pin = llToVec3(ROBSTOWN.lat, ROBSTOWN.lon, R);
+    const pinDot = new THREE.Mesh(
+      new THREE.SphereGeometry(0.035, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+    pinDot.position.copy(pin);
+    group.add(pinDot);
+    const pinRing = new THREE.Mesh(
+      new THREE.SphereGeometry(0.055, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.35 }));
+    pinRing.position.copy(pin);
+    group.add(pinRing);
+    pinLabelEl = makeLabelEl("R320 — Robstown, TX", "#facc15");
+    globe3D = { renderer, scene, camera, group, R, rotY: 0.6, rotX: 0.15, targetRotY: 0.6, targetRotX: 0.15, dragging: false, camDist: CAM_DEFAULT, targetCamDist: CAM_DEFAULT, pointers: new Map(), pinching: false, pinDot: pinDot, pinRing: pinRing };
+    // Drag to turn; pinch to zoom (two fingers). One finger
+    // drags, two fingers pinch — the second finger down
+    // switches modes, and lifting one resumes the drag.
+    cv.addEventListener("pointerdown", e => {
+      globe3D.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (globe3D.pointers.size === 2) {
+        globe3D.dragging = false;
+        globe3D.pinching = true;
+        const pts = [...globe3D.pointers.values()];
+        globe3D.pinchStart = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        globe3D.pinchCam = globe3D.targetCamDist;
+      } else {
+        globe3D.dragging = true;
+        globe3D.lastX = e.clientX; globe3D.lastY = e.clientY;
+      }
+    });
+    function endPointer(e) {
+      if (!globe3D) return;
+      globe3D.pointers.delete(e.pointerId);
+      if (globe3D.pointers.size < 2) globe3D.pinching = false;
+      if (globe3D.pointers.size === 0) globe3D.dragging = false;
+      else { const p = [...globe3D.pointers.values()][0]; globe3D.lastX = p.x; globe3D.lastY = p.y; }
+    }
+    window.addEventListener("pointerup", endPointer);
+    window.addEventListener("pointercancel", endPointer);
+    window.addEventListener("pointermove", e => {
+      if (!globe3D) return;
+      if (globe3D.pointers.has(e.pointerId)) globe3D.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (globe3D.pinching && globe3D.pointers.size === 2) {
+        const pts = [...globe3D.pointers.values()];
+        const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (globe3D.pinchStart > 0 && d > 0) globe3D.targetCamDist = clampZoom(globe3D.pinchCam / (d / globe3D.pinchStart), CAM_MIN, CAM_MAX);
+        return;
+      }
+      if (!globe3D.dragging) return;
+      globe3D.targetRotY += (e.clientX - globe3D.lastX) * 0.005;
+      globe3D.targetRotX = Math.max(-0.9, Math.min(0.9, globe3D.targetRotX + (e.clientY - globe3D.lastY) * 0.003));
+      globe3D.lastX = e.clientX; globe3D.lastY = e.clientY;
+    });
+    globeMode = "3d";
+    return true;
+  } catch (err) {
+    globe3D = null;
+    return false;
+  }
+}
+
+function arcObjects3D(a) {
+  const R = globe3D.R;
+  // The arc runs from its origin (the VM's node, or the
+  // Robstown pin for host/unattributed traffic) out to the
+  // peer's place. The pulse dot travels that same path,
+  // origin -> peer, so you can see which VM is talking to
+  // which place.
+  const origin = llToVec3(a.ox, a.oy, R);
+  const peer = llToVec3(a.lat, a.lon, R);
+  const lift = a.local ? 1.12 : 1.55;
+  const mid = llToVec3((a.ox + a.lat) / 2, (a.oy + a.lon) / 2, R * lift);
+  const curve = new THREE.QuadraticBezierCurve3(origin, mid, peer);
+  a.curve = curve;
+  a.line = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(curve.getPoints(48)),
+    new THREE.LineBasicMaterial({ color: new THREE.Color(a.color), transparent: true, opacity: 0 }));
+  globe3D.group.add(a.line);
+  a.dot = new THREE.Mesh(
+    new THREE.SphereGeometry(0.03, 16, 16),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(a.color), transparent: true, opacity: 0 }));
+  a.dot.position.copy(origin);
+  globe3D.group.add(a.dot);
+}
+
+function nodeObjects3D(n) {
+  const R = globe3D.R;
+  const pos = llToVec3(n.lat, n.lon, R);
+  n.dot = new THREE.Mesh(new THREE.SphereGeometry(0.032, 16, 16),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(n.color), transparent: true, opacity: 0 }));
+  n.dot.position.copy(pos);
+  globe3D.group.add(n.dot);
+  n.ring = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 16),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(n.color), transparent: true, opacity: 0 }));
+  n.ring.position.copy(pos);
+  globe3D.group.add(n.ring);
+}
+
+function removeObjects3D(entry) {
+  ["line", "dot", "ring"].forEach(k => {
+    if (entry[k]) { globe3D.group.remove(entry[k]); entry[k] = null; }
+  });
+}
+
+// One animation frame: ease every opacity toward its target, build
+// objects for arrivals, drop objects for departures, then draw.
+function easeScene() {
+  arcMap.forEach((a, key) => {
+    // A filtered-out arc fades to invisible but stays in the map,
+    // so clearing the filter brings it straight back.
+    const effTarget = arcVisible(a) ? a.target : 0;
+    a.opacity += (effTarget - a.opacity) * 0.05;
+    if (a.target === 0 && a.opacity < 0.03) {
+      if (a.labelEl) { a.labelEl.remove(); a.labelEl = null; }
+      if (globe3D) removeObjects3D(a);
+      arcMap.delete(key);
+      return;
+    }
+    if (globe3D) {
+      if (!a.line && a.target > 0) arcObjects3D(a);
+      const o = Math.max(0, Math.min(1, a.opacity));
+      if (a.line) a.line.material.opacity = o;
+      // The pulse travels origin -> peer along the arc, then loops.
+      if (a.curve) {
+        a.pulseT = ((a.pulseT || 0) + 0.006) % 1;
+        if (a.dot) { a.dot.position.copy(a.curve.getPoint(a.pulseT)); a.dot.material.opacity = o; a.dot.scale.setScalar(markerScale()); }
+      } else if (a.dot) a.dot.material.opacity = o;
+    } else {
+      // 2D mode has no curve object; the pulse still advances here.
+      a.pulseT = ((a.pulseT || 0) + 0.006) % 1;
+    }
+  });
+  nodeMap.forEach((n, key) => {
+    const effTarget = nodeVisible(n) ? n.target : 0;
+    n.opacity += (effTarget - n.opacity) * 0.05;
+    if (n.target === 0 && n.opacity < 0.03) {
+      if (n.labelEl) { n.labelEl.remove(); n.labelEl = null; }
+      if (globe3D) removeObjects3D(n);
+      nodeMap.delete(key);
+      return;
+    }
+    if (globe3D) {
+      if (!n.dot && n.target > 0) nodeObjects3D(n);
+      const o = Math.max(0, Math.min(1, n.opacity));
+      // A VM with live connections lights up: its ring pulses
+      // and its dot grows, so you can see at a glance which VM
+      // is talking.
+      n.active = false;
+      arcMap.forEach(a => { if (a.vmId !== null && a.vmId !== undefined && a.vmId === n.vmid && a.opacity > 0.15) n.active = true; });
+      if (n.dot) { n.dot.material.opacity = o; n.dot.scale.setScalar(markerScale() * (n.active ? 1.6 : 1)); }
+      if (n.ring) { n.ring.material.opacity = o * (n.active ? (0.55 + 0.3 * Math.sin(Date.now() / 220)) : 0.35); n.ring.scale.setScalar(markerScale()); }
+    }
+  });
+}
+
+function tickGlobe() {
+  requestAnimationFrame(tickGlobe);
+  if (document.hidden) return;
+  easeScene();
+  if (globeMode === "3d" && globe3D) {
+    if (!globe3D.dragging && !globeSpinPaused) globe3D.targetRotY += 0.0012;
+    globe3D.rotY += (globe3D.targetRotY - globe3D.rotY) * 0.08;
+    globe3D.rotX += (globe3D.targetRotX - globe3D.rotX) * 0.08;
+    globe3D.camDist += (globe3D.targetCamDist - globe3D.camDist) * 0.12;
+    globe3D.camera.position.z = globe3D.camDist;
+    const ms = markerScale();
+    if (globe3D.pinDot) globe3D.pinDot.scale.setScalar(ms);
+    if (globe3D.pinRing) globe3D.pinRing.scale.setScalar(ms);
+    globe3D.group.rotation.y = globe3D.rotY;
+    globe3D.group.rotation.x = globe3D.rotX;
+    globe3D.renderer.render(globe3D.scene, globe3D.camera);
+  } else if (globeMode === "2d") {
+    drawGlobe2D();
+  }
+  positionGlobeLabels();
+}
+
+function ensureGlobe() {
+  if (globeLoopStarted) return;
+  if (window.THREE && initGlobe3D()) globeMode = "3d";
+  else globeMode = "2d";
+  globeLoopStarted = true;
+  // Zoom controls: wheel on the canvas, + / − / reset buttons.
+  // The wheel works over the globe canvas.
+  const cv = document.getElementById("globeCanvas");
+  cv.addEventListener("wheel", e => { e.preventDefault(); zoomStep(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
+  document.getElementById("zoomIn").addEventListener("click", () => zoomStep(0.78));
+  document.getElementById("zoomOut").addEventListener("click", () => zoomStep(1.28));
+  document.getElementById("zoomReset").addEventListener("click", () => {
+    if (globeMode === "3d" && globe3D) { globe3D.targetCamDist = CAM_DEFAULT; globe3D.targetRotY = 0.6; globe3D.targetRotX = 0.15; }
+    else zoom2d = 1;
+  });
+  // Spin pause: the globe spins by default; this button holds it
+  // still, and a second tap resumes. Only meaningful in 3D — the
+  // 2D fallback never auto-rotates, so the button hides there.
+  const spinBtn = document.getElementById("spinPause");
+  spinBtn.addEventListener("click", () => {
+    globeSpinPaused = !globeSpinPaused;
+    spinBtn.textContent = globeSpinPaused ? "▶" : "⏸";
+    spinBtn.title = globeSpinPaused ? "Resume rotation" : "Pause rotation";
+    spinBtn.setAttribute("aria-label", spinBtn.title);
+    spinBtn.classList.toggle("paused", globeSpinPaused);
+  });
+  spinBtn.style.display = (globeMode === "3d") ? "" : "none";
+  // Locals toggle: hide the local markers from the globe (the rail
+  // still counts them). The button shows the saved choice on load.
+  const localsBtn = document.getElementById("localsToggle");
+  const paintLocalsBtn = () => localsBtn.classList.toggle("active", showLocals);
+  paintLocalsBtn();
+  localsBtn.addEventListener("click", () => {
+    showLocals = !showLocals;
+    try { localStorage.setItem("r320-show-locals", showLocals ? "1" : "0"); } catch (e) { /* private mode */ }
+    paintLocalsBtn();
+    renderGlobe();
+  });
+  tickGlobe();
+}
+
+// One zoom step, both modes. factor < 1 zooms in (camera closer,
+// or a bigger 2D scale); factor > 1 zooms out. Clamped so the
+// globe is never lost off-screen.
+function zoomStep(factor) {
+  if (globeMode === "3d" && globe3D) globe3D.targetCamDist = clampZoom(globe3D.targetCamDist * factor, CAM_MIN, CAM_MAX);
+  else if (globeMode === "2d") zoom2d = clampZoom(zoom2d / factor, ZOOM2D_MIN, ZOOM2D_MAX);
+}
+
+// 2D fallback: redrawn every animation frame from the same live scene,
+// so arcs and nodes fade here exactly as they do in 3D. Zoom scales the
+// map around Robstown; labels are placed after the transform so they
+// stay readable, and thinned the same way as the 3D overlay.
+function drawGlobe2D() {
+  const cv = document.getElementById("globeCanvas");
+  const ctx = cv.getContext("2d");
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  const px = lon => ((lon + 180) / 360) * W;
+  const py = lat => ((90 - lat) / 180) * H;
+  const cx = px(ROBSTOWN.lon), cy = py(ROBSTOWN.lat);
+  const z = zoom2d;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(z, z);
+  ctx.translate(-cx, -cy);
+  if (earthImg) {
+    // Same real Earth texture as the 3D sphere, equirectangular.
+    ctx.drawImage(earthImg, 0, 0, W, H);
+  } else {
+    ctx.fillStyle = "#0a0e14"; ctx.fillRect(0, 0, W, H);
+  }
+  // Starfield.
+  ctx.fillStyle = "#ffffff";
+  STARFIELD_2D.forEach(s => { ctx.globalAlpha = s.a; ctx.fillRect(s.x * W, s.y * H, 1.5, 1.5); });
+  ctx.globalAlpha = 1;
+  // Faint graticule, equirectangular — only when there is no texture.
+  if (!earthImg) {
+    ctx.strokeStyle = "#1c2a3a"; ctx.lineWidth = 1 / z;
+    for (let lon = -180; lon <= 180; lon += 30) {
+      const x = ((lon + 180) / 360) * W;
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    }
+    for (let lat = -60; lat <= 75; lat += 30) {
+      const y = ((90 - lat) / 180) * H;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+  }
+  // Arcs: from their origin (the VM's node, or the Robstown pin) to the
+  // peer, with a pulse dot travelling origin -> peer.
+  const labels2d = []; // {x, y, text, pr} in screen (post-zoom) coordinates
+  const sp2d = labelSpacing();
+  function qpoint(x0, y0, x1, y1, x2, y2, tt) {
+    const u = 1 - tt;
+    return { x: u * u * x0 + 2 * u * tt * x1 + tt * tt * x2, y: u * u * y0 + 2 * u * tt * y1 + tt * tt * y2 };
+  }
+  arcMap.forEach(a => {
+    if (a.opacity <= 0.01) return;
+    if (!arcVisible(a)) return;
+    ctx.globalAlpha = Math.max(0, Math.min(1, a.opacity));
+    ctx.strokeStyle = a.color; ctx.lineWidth = 2 / z;
+    const ox = px(a.oy), oy = py(a.ox), ex = px(a.lon), ey = py(a.lat);
+    const mx = (ex + ox) / 2, my = Math.min(ey, oy) - (a.local ? 25 : 70);
+    ctx.beginPath();
+    ctx.moveTo(ex, ey);
+    ctx.quadraticCurveTo(mx, my, ox, oy);
+    ctx.stroke();
+    const pt = qpoint(ex, ey, mx, my, ox, oy, (a.pulseT || 0));
+    ctx.fillStyle = a.color;
+    ctx.beginPath(); ctx.arc(pt.x, pt.y, 4 / z, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(ex, ey, 6 / z, 0, Math.PI * 2); ctx.fill();
+    if (!a.mesh) labels2d.push({ x: cx + (ex - cx) * z, y: cy + (ey - cy) * z, text: a.label + (a.local ? " — LOCAL" : ""), pr: 2 }); // Mesh arcs share their node's label.
+    ctx.globalAlpha = 1;
+  });
+  nodeMap.forEach(n => {
+    if (n.opacity <= 0.01) return;
+    if (!nodeVisible(n)) return;
+    const active = [...arcMap.values()].some(a => a.vmId !== null && a.vmId !== undefined && a.vmId === n.vmid && a.opacity > 0.15);
+    ctx.globalAlpha = Math.max(0, Math.min(1, n.opacity));
+    ctx.fillStyle = n.color;
+    ctx.beginPath(); ctx.arc(px(n.lon), py(n.lat), (active ? 9 : 6) / z, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = n.color; ctx.lineWidth = 2 / z;
+    ctx.beginPath(); ctx.arc(px(n.lon), py(n.lat), (active ? 15 + 3 * Math.sin(Date.now() / 220) : 11) / z, 0, Math.PI * 2); ctx.stroke();
+    labels2d.push({ x: cx + (px(n.lon) - cx) * z, y: cy + (py(n.lat) - cy) * z, text: n.label || ("VM " + n.vmid + " — " + n.name), pr: 1 });
+    ctx.globalAlpha = 1;
+  });
+  // Robstown pin.
+  ctx.fillStyle = "#facc15";
+  ctx.beginPath(); ctx.arc(px(ROBSTOWN.lon), py(ROBSTOWN.lat), 8 / z, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#facc15"; ctx.lineWidth = 2 / z;
+  ctx.beginPath(); ctx.arc(px(ROBSTOWN.lon), py(ROBSTOWN.lat), 14 / z, 0, Math.PI * 2); ctx.stroke();
+  labels2d.push({ x: cx, y: cy, text: "R320 — Robstown, TX", pr: 0 });
+  ctx.restore();
+  // Labels, drawn unscaled at their zoomed screen positions, thinned so
+  // they never pile up when zoomed out.
+  labels2d.sort((a, b) => a.pr - b.pr);
+  const shown2d = [];
+  labels2d.forEach(l => {
+    const slotY = findLabelSlot(l.x, l.y, shown2d, sp2d, 14, H - 8);
+    if (slotY === null) return;
+    shown2d.push({ x: l.x, y: slotY });
+    ctx.fillStyle = "#e6e9ee"; ctx.font = (l.pr === 1 ? "bold 12px" : "13px") + " sans-serif";
+    ctx.fillText(l.text, Math.min(l.x + 10, W - 180), Math.max(slotY - 10, 14));
+  });
+  ctx.fillStyle = "#9aa4b2"; ctx.font = "12px sans-serif";
+  ctx.fillText("2D fallback — the 3D library did not load in this browser.", 12, H - 10);
+}
+
+// IDS flags in plain words — never a raw JSON dump. A flag is
+// information, not an error: the dashboard only ever flags.
+function flagText(f) {
+  if (!f || !f.type) return "Unrecognized flag.";
+  if (f.type === "new_listening_port") return "New listening port: " + f.proto + " " + f.port + " on " + f.addr + " — not in the recorded port baseline.";
+  if (f.type === "possible_port_scan") return "Possible port scan from " + f.src + ": " + f.distinct_ports + " distinct ports in one sample.";
+  if (f.type === "repeated_failed_logins") return "Repeated failed logins from " + f.src + ": " + f.count + " in " + f.window_minutes + " minutes.";
+  const rest = Object.keys(f).filter(k => k !== "type").map(k => k + ": " + f[k]).join(", ");
+  return f.type + (rest ? " — " + rest : "");
+}
+
+function renderGlobe() {
+  const state = buildGlobeState();
+  const h = lastReal.host;
+  // Left rail (Earth-globe style): the same live numbers, stacked cards.
+  const freeCpu = h && h.cpu_percent !== null && h.cpu_percent !== undefined ? (100 - h.cpu_percent) : null;
+  const freeMem = h && h.mem_percent !== null && h.mem_percent !== undefined ? (100 - h.mem_percent) : null;
+  const reserveWord = (freeCpu === null || freeMem === null) ? "no data yet"
+    : (freeCpu < 2 || freeMem < 2) ? "CRITICAL — under 2%"
+    : (freeCpu < 5 || freeMem < 5) ? "below 5% target" : "healthy";
+  document.getElementById("globeRail").innerHTML =
+    railCard(ICON_CONN, "LIVE CONNECTIONS", state.liveAvailable ? state.liveCount : "—",
+      state.liveAvailable
+        ? state.publicCount + " on the map · " + state.localCount + " local" + (state.unknownCount ? " · " + state.unknownCount + " place unknown" : "")
+        : "live feed not available yet")
+    + railCard(ICON_VM, "VMS RUNNING", state.vmsRunning + " of " + state.vmTotal, vmSummaryLine())
+    + railCard(ICON_LOAD, "SYSTEM LOAD", fmtPct(h ? h.cpu_percent : null),
+      "CPU · mem " + fmtPct(h ? h.mem_percent : null) + " · load " + (h && h.loadavg ? h.loadavg.join(" ") : "—"))
+    + moneyCard()
+    + costCard()
+    + railCard(ICON_SHIELD, "EMERGENCY RESERVE", reserveWord,
+      (freeCpu === null ? "—" : "free CPU " + freeCpu.toFixed(1) + "%") + " · " + (freeMem === null ? "—" : "free mem " + freeMem.toFixed(1) + "%"));
+  document.getElementById("globeNote").textContent =
+    !state.liveAvailable ? "Live connection feed is not available yet — the 30-second sampler writes it; check the r320-watcher-live-conn timer on the host."
+    : state.liveStale ? "Live feed is stale (last snapshot " + fmtTime(lastLive.ts) + "). The sampler may have stopped — check the timer on the host."
+    : state.liveCount
+      ? state.liveCount + " live connection(s) right now — " + state.publicCount + " on the map, " + state.localCount + " local."
+        + (state.unknownCount ? " " + state.unknownCount + " more with no known place (no arc drawn)." : "")
+        + " A VM appears on the pin when it starts and fades when it stops; arcs fade a few seconds after the connection closes."
+      : "No live connections right now — arcs appear the moment a VM or the host talks to something, and fade when it stops.";
+  let flagHtml = "";
+  state.flags.forEach(f => {
+    flagHtml += '<div class="flagcard"><b>⚠ VM ' + f.vmid + ' looks like an attack</b><br>'
+      + f.text + '<br><span class="muted">No action taken. Shutting it down and alerting the client is Roy\'s decision, not the dashboard\'s.</span></div>';
+  });
+  (lastReal.netFlags || []).forEach(f => {
+    flagHtml += '<div class="flagcard"><b>⚠ IDS flag: ' + f.type + '</b><br>' + flagText(f) + '<br><span class="muted">No action taken. This panel only flags — Roy decides what to do about it.</span></div>';
+  });
+  document.getElementById("globeFlags").innerHTML = flagHtml;
+  let clientsHtml = "";
+  if (state.clients.length) {
+    let rows = "<table><tr><th></th><th>Client</th><th>Place</th><th>VMs</th><th>Paid</th></tr>";
+    state.clients.forEach(c => {
+      rows += "<tr><td><span class=\"swatch\" style=\"background:" + c.color + "\"></span></td><td>"
+        + c.name + "</td><td>" + c.place + "</td><td>"
+        + (c.vms.length ? "VM " + c.vms.join(", VM ") : "—") + "</td><td>" + fmtMoney(c.amount_usd) + "</td></tr>";
+    });
+    rows += "</table>";
+    clientsHtml = rows;
+  } else {
+    clientsHtml = "<p class=\"muted\">No clients on the globe yet.</p>";
+  }
+  const all = allVms();
+  if (all.length) {
+    let rows = "<p><b>VMs on the globe</b> — Start and Stop really power the VM; the node appears or fades on the globe within about 30 seconds, and uptime counts from when Proxmox started it. VM 101 also has a Remote desktop button — it opens the GUI in a new tab and asks for the password once.</p><table><tr><th></th><th>VM</th><th>Name</th><th>CPU</th><th>Memory</th><th>Uptime</th><th>Live conns</th><th>Power</th><th>Desktop</th></tr>";
+    all.forEach(v => {
+      const running = v.status === "running";
+      const n = running ? (lastLive.available ? lastLive.connections : []).filter(c => String(c.vm) === String(v.vmid)).length : 0;
+      const up = running ? (v.uptime_seconds === null || v.uptime_seconds === undefined ? "starting…" : fmtUptime(v.uptime_seconds)) : "—";
+      const btn = running
+        ? '<button class="btn-stop" data-vmid="' + v.vmid + '" data-power="stop">Stop</button>'
+        : '<button class="btn-start" data-vmid="' + v.vmid + '" data-power="start">Start</button>';
+      rows += '<tr><td><span class="swatch" style="background:' + vmColor(v.vmid) + '"></span></td><td>'
+        + v.vmid + '</td><td>' + (v.name || "—") + '</td><td>' + cpuGauge(v)
+        + '</td><td>' + memGauge(v) + '</td><td>' + up + '</td><td>' + n + '</td><td>' + btn + '</td><td>' + vncCell(v) + '</td></tr>';
+    });
+    clientsHtml += rows + "</table>";
+  } else {
+    clientsHtml += '<p class="muted">No VMs on the host yet.</p>';
+  }
+  document.getElementById("globeClients").innerHTML = clientsHtml;
+  if (replay.active) {
+    document.getElementById("globeNote").textContent = "REPLAY — showing " + replayFrameTime() + ". Live updates are paused; the globe catches up when you go back to live.";
+  }
+  renderFilterChips();
+  updateReplayControls();
+  ensureGlobe();
+  syncLiveScene();
+  renderVmTable();
+}
+
+// --- Globe filters + replay controls ---
+let filterChipVmKey = "";
+function renderFilterChips() {
+  const vms = allVms();
+  const key = vms.map(v => v.vmid).join(",");
+  if (key === filterChipVmKey && document.getElementById("filterChips").children.length) return;
+  filterChipVmKey = key;
+  const chip = (k, label) => {
+    const active = (globeFilter.mode === "all" && k === "all")
+      || (globeFilter.mode === "vms" && k === "vms")
+      || (globeFilter.mode === "mesh" && k === "mesh")
+      || (globeFilter.mode === "vm" && k === "vm:" + globeFilter.vmid);
+    return '<button class="filter-chip' + (active ? " active" : "") + '" data-filter="' + k + '">' + label + "</button>";
+  };
+  let html = chip("all", "All") + chip("vms", "VMs only") + chip("mesh", "Black Mesh");
+  vms.forEach(v => { html += chip("vm:" + v.vmid, "VM " + v.vmid); });
+  document.getElementById("filterChips").innerHTML = html;
+}
+document.getElementById("globeFilters").addEventListener("click", function (e) {
+  const b = e.target.closest("button[data-filter]");
+  if (!b) return;
+  const key = b.getAttribute("data-filter");
+  const cur = globeFilter.mode === "vm" ? "vm:" + globeFilter.vmid : globeFilter.mode;
+  if (key === cur) globeFilter = { mode: "all", vmid: null };
+  else if (key === "all") globeFilter = { mode: "all", vmid: null };
+  else if (key === "vms") globeFilter = { mode: "vms", vmid: null };
+  else if (key === "mesh") globeFilter = { mode: "mesh", vmid: null };
+  else globeFilter = { mode: "vm", vmid: key.slice(3) };
+  saveGlobeFilter();
+  filterChipVmKey = ""; // force a chip re-render so the active state updates
+  renderFilterChips();
+  renderGlobe();
+});
+function pushReplayFrame(live) {
+  if (!live || live.available === false || !live.connections) return;
+  const last = replayBuffer[replayBuffer.length - 1];
+  if (last && last.ts === live.ts) return; // same snapshot twice: don't duplicate
+  const before = replayBuffer.length;
+  replayBuffer.push({ ts: live.ts, connections: live.connections, vms: live.vms || [], available: true });
+  while (replayBuffer.length > REPLAY_MAX_FRAMES) replayBuffer.shift();
+  if (replay.active) replay.idx = Math.max(0, replay.idx - (before + 1 - replayBuffer.length));
+  updateReplayControls();
+}
+function replayFrameTime() {
+  if (!replayBuffer.length) return "";
+  const f = replayBuffer[Math.max(0, Math.min(replay.idx, replayBuffer.length - 1))];
+  return new Date(f.ts * 1000).toLocaleTimeString();
+}
+function updateReplayControls() {
+  const t = document.getElementById("replayToggle");
+  const pp = document.getElementById("replayPlayPause");
+  const sc = document.getElementById("replayScrub");
+  const rt = document.getElementById("replayTime");
+  const lv = document.getElementById("replayLive");
+  const have = replayBuffer.length >= 2;
+  t.disabled = replay.active || !have;
+  t.title = replay.active ? "Replaying…" : have ? "Replay the last ~20 minutes of globe activity." : "Nothing to replay yet — the live feed just started. Check back in a few minutes.";
+  pp.disabled = !replay.active;
+  pp.textContent = replay.playing ? "⏸ Pause" : "▶ Play";
+  sc.disabled = !replay.active;
+  sc.max = Math.max(0, replayBuffer.length - 1);
+  if (replay.active) sc.value = replay.idx;
+  rt.textContent = replay.active ? "REPLAY " + replayFrameTime() + " (" + (replay.idx + 1) + " of " + replayBuffer.length + " snapshots)" : have ? replayBuffer.length + " snapshots buffered (last ~20 min)." : "No replay snapshots yet.";
+  lv.hidden = !replay.active;
+}
+function showReplayFrame() { syncLiveScene(); renderGlobe(); updateReplayControls(); }
+function startReplay() {
+  if (replayBuffer.length < 2 || replay.active) return;
+  replay.active = true; replay.idx = 0; replay.playing = true;
+  showReplayFrame();
+  replay.timer = setInterval(() => {
+    if (!replay.playing) return;
+    if (replay.idx < replayBuffer.length - 1) { replay.idx++; showReplayFrame(); }
+    else { replay.playing = false; updateReplayControls(); } // end: hold on the last frame
+  }, 1000);
+  updateReplayControls();
+}
+function stopReplay() {
+  replay.active = false; replay.playing = false;
+  if (replay.timer) { clearInterval(replay.timer); replay.timer = null; }
+  syncLiveScene(); renderGlobe(); updateReplayControls();
+}
+document.getElementById("replayToggle").addEventListener("click", startReplay);
+document.getElementById("replayPlayPause").addEventListener("click", () => {
+  if (!replay.active) return;
+  replay.playing = !replay.playing;
+  updateReplayControls();
+});
+document.getElementById("replayScrub").addEventListener("input", e => {
+  if (!replay.active) return;
+  replay.idx = Number(e.target.value) || 0;
+  showReplayFrame();
+});
+document.getElementById("replayLive").addEventListener("click", stopReplay);
+
+// All VMs, live status merged over the 5-minute sample. The live
+// feed is freshest for running/stopped AND for uptime (the
+// 30-second sampler carries it now); the 5-minute sample's
+// uptime is used only when the live value is missing and the
+// sample is fresh (under 6 minutes old). A stale sample never
+// supplies an uptime for a freshly started VM.
+function allVms() {
+  const byId = {};
+  (lastReal.vms || []).forEach(v => { byId[String(v.vmid)] = Object.assign({}, v); });
+  const sampleFresh = lastReal.sampleTs && (Math.floor(Date.now() / 1000) - lastReal.sampleTs) < 360;
+  if (lastLive.available) (lastLive.vms || []).forEach(v => {
+    const cur = byId[String(v.vmid)] || { vmid: v.vmid };
+    cur.vmid = v.vmid;
+    cur.name = v.name || cur.name;
+    cur.status = v.status;
+    cur.cpu_percent = v.cpu_percent;
+    cur.mem_percent = v.mem_percent;
+    if (v.vcpus !== null && v.vcpus !== undefined) cur.vcpus = v.vcpus;
+    if (v.mem_used !== null && v.mem_used !== undefined) cur.mem_used = v.mem_used;
+    if (v.mem_total !== null && v.mem_total !== undefined) cur.mem_total = v.mem_total;
+    if (v.uptime !== null && v.uptime !== undefined) cur.uptime_seconds = v.uptime;
+    else if (!sampleFresh) cur.uptime_seconds = null;
+    byId[String(v.vmid)] = cur;
+  });
+  return Object.values(byId).sort((a, b) => Number(a.vmid) - Number(b.vmid));
+}
+
+// One line per VM: "100 up 12m · 101 stopped · 102 up 3h".
+function vmSummaryLine() {
+  const vms = allVms();
+  if (!vms.length) return "no VMs on the host";
+  return vms.map(v => {
+    if (v.status !== "running") return v.vmid + " stopped";
+    const up = (v.uptime_seconds === null || v.uptime_seconds === undefined) ? "starting…" : fmtUptime(v.uptime_seconds);
+    return v.vmid + " up " + up;
+  }).join(" · ");
+}
+
+// Operating-cost card for the rail. Measured power first (V3): the
+// BMC sensor's watts, averaged since measurement started, at $0.14/kWh.
+// The modeled figures survive only as a labeled fallback when the
+// sensor has never answered.
+function costCard() {
+  const p = lastReal.power;
+  if (p && p.avg_watts !== undefined && p.avg_watts !== null) {
+    return railCard("¢", "OPERATING COST", "$" + Number(p.power_usd_per_day).toFixed(2) + "/day",
+      "measured " + p.avg_watts + " W avg · $" + Number(p.projected_usd_per_year).toFixed(0) + "/yr");
+  }
+  const c = lastReal.costs;
+  if (!c) return railCard("¢", "OPERATING COST", "—", "no cost data yet");
+  return railCard("¢", "OPERATING COST", "$" + c.power_usd_per_day + "/day",
+    "MODELED " + c.power_w_avg + " W avg · $" + c.power_usd_per_30d + "/30 days");
+}
+
+// Money-made card for the rail. Real ledger revenue wins when it
+// exists; until then the card shows the SIMULATED demo accrual for
+// the last 24 hours, labeled as simulated.
+function moneyCard() {
+  const real = (lastReal.ledger && lastReal.ledger.total_usd) || 0;
+  if (real > 0) return railCard("$", "MONEY MADE", fmtMoney(real), "from the client ledger — real revenue");
+  const dl = lastReal.demoLedger;
+  if (!dl || !dl.hours) return railCard("$", "MONEY MADE", "$0.00", "no clients yet — $0");
+  const total24 = demo24hTotal(dl);
+  const rate = demoModel();
+  return railCard("$", "MONEY MADE", fmtMoney(total24.money),
+    "SIMULATED demo · base $" + rate.base_usd_per_hr + "/hr + load · last 24h");
+}
+
+// The demo pricing model in effect (from /api/demo_rates, with the
+// same defaults the collector uses when the file is missing).
+function demoModel() {
+  const r = lastReal.demoRates || {};
+  return {
+    base_usd_per_hr: (r.base_usd_per_hr !== undefined && r.base_usd_per_hr !== null) ? Number(r.base_usd_per_hr) : 0.01,
+    cpu_usd_per_vcpu_hr: (r.cpu_usd_per_vcpu_hr !== undefined && r.cpu_usd_per_vcpu_hr !== null) ? Number(r.cpu_usd_per_vcpu_hr) : 0.02,
+    mem_usd_per_gb_hr: (r.mem_usd_per_gb_hr !== undefined && r.mem_usd_per_gb_hr !== null) ? Number(r.mem_usd_per_gb_hr) : 0.005
+  };
+}
+
+// A running VM's effective $/hr right now under the demo pricing
+// model — the same formula the collector accrues with, so the number
+// on the table matches the number in the ledger. Stopped VMs bill
+// nothing: they earn $0.00/hr.
+function effectiveRate(v) {
+  if (!v || v.status !== "running") return 0;
+  const m = demoModel();
+  const cores = (v.cpu_percent !== null && v.cpu_percent !== undefined ? v.cpu_percent / 100 : 0) * (v.vcpus || 1);
+  const memGb = (v.mem_used !== null && v.mem_used !== undefined) ? v.mem_used / Math.pow(1024, 3) : 0;
+  return m.base_usd_per_hr + m.cpu_usd_per_vcpu_hr * cores + m.mem_usd_per_gb_hr * memGb;
+}
+
+// Demo money + power accrued in the last 24 hours of buckets.
+function demo24hTotal(dl) {
+  const now = Math.floor(Date.now() / 1000);
+  let money = 0, power = 0;
+  (dl.hours || []).forEach(h => {
+    const hts = Math.floor(new Date(h.hour + ":00").getTime() / 1000);
+    if (now - hts < 24 * 3600) { money += h.money_usd || 0; power += h.power_usd || 0; }
+  });
+  return { money: money, power: power };
+}
+
+// Remote desktop (VM 101 only — the only GUI VM). The button
+// opens the noVNC viewer in a new tab, served by the websockify
+// proxy on the R320 (port 8104). The viewer asks Roy for the VNC
+// password once; the password is never in a file, a URL, or
+// this page. The URL is built from the host Roy is already
+// viewing the dashboard on, so it works over the tailnet and
+// on the LAN alike.
+const VNC_GUI_VMID = "101";
+function vncUrl() {
+  return "http://" + window.location.hostname + ":8104/vnc.html?autoconnect=1&resize=scale";
+}
+function vncCell(v) {
+  if (String(v.vmid) !== VNC_GUI_VMID) return "—";
+  const running = v.status === "running";
+  if (!running) return '<span class="btn-vnc disabled" title="Start VM 101 first — the desktop only runs while the VM is up.">Remote desktop</span>';
+  const st = lastReal.vnc;
+  if (!st) return '<span class="btn-vnc disabled" title="Checking the desktop proxy…">Remote desktop</span>';
+  if (!st.available) return '<span class="btn-vnc disabled" title="Remote desktop is not reachable right now (' + (st.proxy_up ? "the VNC server inside VM 101 is down" : "the desktop proxy is down") + ').">Remote desktop</span>';
+  return '<a class="btn-vnc" target="_blank" rel="noopener" href="' + vncUrl() + '">Remote desktop</a>';
+}
+function renderVmTable() {
+  const el = document.getElementById("vmTable");
+  const vms = allVms();
+  if (!vms.length) { el.innerHTML = "<p>No VM data yet.</p>"; return; }
+  let rows = "<table><tr><th>VM</th><th>Name</th><th>Status</th><th>CPU</th><th>Memory</th><th>Rate/hr (SIMULATED)</th><th>Disk</th><th>Net in</th><th>Net out</th><th>Uptime</th><th>Power</th><th>Desktop</th></tr>";
+  vms.forEach(v => {
+    const running = v.status === "running";
+    const up = running ? (v.uptime_seconds === null || v.uptime_seconds === undefined ? "starting…" : fmtUptime(v.uptime_seconds)) : "—";
+    const btn = running
+      ? '<button class="btn-stop" data-vmid="' + v.vmid + '" data-power="stop">Stop</button>'
+      : '<button class="btn-start" data-vmid="' + v.vmid + '" data-power="start">Start</button>';
+    const rateCell = running
+      ? '<span title="SIMULATED demo rate — base + per-vCPU + per-GB, from this VM\'s live CPU and memory. Not a real price.">$' + effectiveRate(v).toFixed(4) + "/hr</span>"
+      : "—";
+    rows += "<tr><td>" + v.vmid + "</td><td>" + (v.name || "—") + "</td><td>" + v.status
+      + "</td><td>" + cpuGauge(v) + "</td><td>" + memGauge(v)
+      + "</td><td>" + rateCell + "</td><td>" + fmtPct(v.disk_percent) + "</td><td>" + fmtBytes(v.net_in_bytes)
+      + "</td><td>" + fmtBytes(v.net_out_bytes) + "</td><td>" + up + "</td><td>" + btn + "</td><td>" + vncCell(v) + "</td></tr>";
+  });
+  el.innerHTML = rows + "</table>";
+}
+
+// VM power buttons: these REALLY start/stop the VM on the host
+// (POST /api/vm_start, /api/vm_stop). Stop asks once, because it kills
+// the guest immediately. After a power action the globe and the table
+// catch up from the live feed within about 30 seconds.
+let vmBusy = {};
+function setVmButtonsBusy(vmid, busy) {
+  document.querySelectorAll('button[data-vmid="' + vmid + '"]').forEach(b => { b.disabled = busy; });
+}
+async function vmPower(vmid, action) {
+  if (vmBusy[vmid]) return;
+  if (action === "stop" && !window.confirm("Stop VM " + vmid + "? This kills the guest immediately — any unsaved work inside it is lost. The globe will show its node fade within about 30 seconds. Continue?")) return;
+  vmBusy[vmid] = true;
+  setVmButtonsBusy(vmid, true);
+  const msg = document.getElementById("vmPowerMsg");
+  msg.textContent = (action === "start" ? "Starting" : "Stopping") + " VM " + vmid + "…";
+  try {
+    const r = await fetch("/api/vm_" + action, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ vmid: Number(vmid) }) });
+    const d = await r.json();
+    if (d.ok) {
+      msg.textContent = "VM " + vmid + " " + (action === "start" ? "started" : "stopped") + ". The globe and the table catch up from the live feed within about 30 seconds.";
+      loadLive();
+      setTimeout(loadAll, 3000);
+      setTimeout(loadLive, 6000);
+    } else {
+      msg.textContent = "VM " + vmid + " " + action + " failed: " + (d.error || "unknown error");
+    }
+  } catch (e) {
+    msg.textContent = "VM " + vmid + " " + action + " failed: " + e.message;
+  }
+  vmBusy[vmid] = false;
+  setVmButtonsBusy(vmid, false);
+}
+
+// One delegated listener per table: the tables are re-rendered on every
+// poll, so the buttons cannot carry their own handlers.
+document.getElementById("vmTable").addEventListener("click", function (e) {
+  const b = e.target.closest("button[data-power]");
+  if (b) vmPower(b.getAttribute("data-vmid"), b.getAttribute("data-power"));
+});
+document.getElementById("globeClients").addEventListener("click", function (e) {
+  const b = e.target.closest("button[data-power]");
+  if (b) vmPower(b.getAttribute("data-vmid"), b.getAttribute("data-power"));
+});
+
+// Live feed: the 30-second snapshot. Polled every 10 seconds so the
+// globe reacts while a VM starts or a connection opens and closes.
+async function loadLive() {
+  try {
+    const live = await fetch("/api/live").then(r => r.json());
+    if (live && live.available !== false && live.connections) {
+      lastLive = { ts: live.ts, connections: live.connections, vms: live.vms || [], available: true };
+      pushReplayFrame(lastLive);
+      liveFails = 0;
+    } else {
+      // Sampler has never written: nothing live to show.
+      lastLive = { ts: lastLive.ts, connections: [], vms: [], available: false };
+      liveFails = 0;
+    }
+  } catch (e) {
+    liveFails++;
+    if (liveFails >= 6) {
+      lastLive = { ts: lastLive.ts, connections: [], vms: [], available: false };
+    }
+  }
+  renderGlobe();
+}
+
+// Heartbeat: the node as a heart. The rate comes from the live worst
+// free figure (min of free CPU/mem): steady (~60 bpm) while free
+// resources are above 20%, racing faster as the reserve drains toward
+// the 5% line, flatline (cardiac arrest) at or below 5% free. The
+// panel tells a human what to do; it never kills anything on its own
+// (an automatic kill would break the load test, which runs at full
+// load on purpose). One animation timer for the page; the trace is
+// drawn into #hbCanvas whenever it exists, reading the live state
+// from window.__hb (set by renderReserve on every refresh). The
+// phase persists across re-renders so the trace never jumps.
+let __hbTimer = null, __hbPhase = 0, __hbLast = 0;
+function heartbeatFor(worstFree) {
+  if (worstFree === null || worstFree === undefined || isNaN(worstFree))
+    return { cls: "none", bpm: 0, flatline: false, label: "No heartbeat yet", note: "No host data — the heart starts when the reserve numbers land." };
+  if (worstFree <= 5)
+    return { cls: "arrest", bpm: 0, flatline: true, label: "CARDIAC ARREST — reserve at/below 5% free", note: "The heart has flatlined: free resources are at or below Roy's 5% line." };
+  if (worstFree <= 20) {
+    const bpm = Math.round(60 + (20 - worstFree) / 15 * 90);
+    return { cls: "racing", bpm: bpm, flatline: false, label: "Racing — reserve draining", note: "Heartbeat " + bpm + " bpm and climbing as free resources fall toward the 5% line." };
+  }
+  return { cls: "steady", bpm: 60, flatline: false, label: "Steady — reserve healthy", note: "Heartbeat 60 bpm. Free resources are comfortably above the 5% line." };
+}
+function ecgWave(p) {
+  // One beat, p in [0,1): small P bump, sharp QRS spike, medium T bump.
+  function g(c, w, h) { const d = (p - c) / w; return h * Math.exp(-d * d); }
+  return g(0.14, 0.03, 0.12) + g(0.30, 0.012, 1.0) - g(0.335, 0.01, 0.20) + g(0.56, 0.05, 0.22);
+}
+function drawHeartbeat() {
+  const cv = document.getElementById("hbCanvas");
+  if (!cv) return;
+  const hb = window.__hb || null;
+  if (!hb) return;
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const ctx = cv.getContext("2d");
+  const W = cv.width, H = cv.height;
+  const now = Date.now();
+  if (__hbLast && !reduced) {
+    const dt = Math.min(0.25, (now - __hbLast) / 1000);
+    if (!hb.flatline && hb.bpm > 0) __hbPhase += (hb.bpm / 60) * dt;
+  }
+  __hbLast = now;
+  ctx.clearRect(0, 0, W, H);
+  ctx.strokeStyle = "#232833"; ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 30) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = 0; y < H; y += 18) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  const base = H * 0.62, amp = H * 0.38;
+  const color = hb.flatline ? "#ff6b6b" : hb.cls === "racing" ? "#facc15" : hb.cls === "steady" ? "#4ade80" : "#9aa4b2";
+  ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath();
+  const secondsVisible = 6;
+  for (let x = 0; x <= W; x += 2) {
+    const tSec = (x / W) * secondsVisible;
+    let v = 0;
+    if (!hb.flatline && hb.bpm > 0) {
+      const beatPhase = (((__hbPhase - tSec * hb.bpm / 60) % 1) + 1) % 1;
+      v = ecgWave(beatPhase);
+    }
+    const y = base - v * amp;
+    if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  if (hb.flatline) {
+    ctx.fillStyle = "#ff6b6b"; ctx.font = "bold 13px sans-serif";
+    ctx.fillText("FLATLINE", 10, 16);
+  }
+}
+function startHeartbeat() {
+  if (__hbTimer) return;
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return; // drawHeartbeat is called once per render instead
+  __hbTimer = setInterval(drawHeartbeat, 50);
+}
+
+// Emergency reserve: free host CPU and memory, Roy's rule — always keep
+// 2–5% of the host free for emergency use (kill a service, shut a VM
+// down, answer an attack). Free = 100% minus what the host is using,
+// straight from the 5-minute Proxmox sample. Flag only, no action.
+function reserveState(freePct) {
+  if (freePct === null || freePct === undefined || isNaN(freePct)) return "none";
+  if (freePct < 2) return "bad";
+  if (freePct < 5) return "warn";
+  return "ok";
+}
+function renderReserve(host) {
+  const el = document.getElementById("reservePanel");
+  if (!host || host.cpu_percent === null || host.cpu_percent === undefined
+      || host.mem_percent === null || host.mem_percent === undefined) {
+    el.innerHTML = "<p>No host data yet.</p>";
+    return;
+  }
+  const freeCpu = 100 - host.cpu_percent;
+  const freeMem = 100 - host.mem_percent;
+  const cpuState = reserveState(freeCpu);
+  const memState = reserveState(freeMem);
+  const worst = (cpuState === "bad" || memState === "bad") ? "bad"
+    : (cpuState === "warn" || memState === "warn") ? "warn" : "ok";
+  const barColor = s => s === "bad" ? "#ff6b6b" : s === "warn" ? "#facc15" : "#4ade80";
+  let head, note;
+  if (worst === "bad") {
+    head = "<b>CRITICAL — reserve below the 2% floor.</b>";
+    note = "The host has less than 2% free on CPU or memory. There is not enough room left to reliably kill a service, shut a VM down, or answer an attack. Ease the load or stop a VM — that call is Roy's, this panel only flags it.";
+  } else if (worst === "warn") {
+    head = "<b>Reserve below the 5% target.</b>";
+    note = "Still above the 2% floor, but the emergency cushion is thinner than Roy's rule allows. Watch it — if it keeps falling, ease the load before the floor is hit.";
+  } else {
+    head = "<b>Reserve healthy — above the 5% target.</b>";
+    note = "Enough host CPU and memory is free to kill a service, shut a VM down, or answer an attack if one is needed.";
+  }
+  const worstFree = Math.min(freeCpu, freeMem);
+  const hb = heartbeatFor(worstFree);
+  window.__hb = { bpm: hb.bpm, flatline: hb.flatline, cls: hb.cls };
+  let hbHtml = '<div class="heartbeat ' + hb.cls + '">'
+    + '<canvas id="hbCanvas" width="900" height="72"></canvas>'
+    + "<p><b>" + hb.label + "</b> — " + hb.note + "</p>"
+    + (hb.flatline
+      ? "<p><b>Response — manual:</b> Kill what's eating it and bring the node back to <b>70–80% free</b> (normal operating capacity). Right now: CPU " + freeCpu.toFixed(1) + "% free, memory " + freeMem.toFixed(1) + "% free — " + Math.max(0, 70 - worstFree).toFixed(1) + " points short of the bottom of normal. This panel only says it; it never kills anything on its own.</p>"
+      : "")
+    + '<p class="muted">Normal operating capacity is 70–80% of system resources available. This heartbeat is a picture of the reserve state, not a medical or hardware reading.</p></div>';
+  el.innerHTML = '<div class="reserve ' + worst + '">' + head
+    + "<p>Free CPU: <b>" + freeCpu.toFixed(1) + "%</b> (floor 2% · target 5%)</p>"
+    + '<div class="meter"><div style="width:' + Math.max(0, Math.min(100, freeCpu)).toFixed(1) + '%;background:' + barColor(cpuState) + '"></div></div>'
+    + "<p>Free memory: <b>" + freeMem.toFixed(1) + "%</b> (floor 2% · target 5%)</p>"
+    + '<div class="meter"><div style="width:' + Math.max(0, Math.min(100, freeMem)).toFixed(1) + '%;background:' + barColor(memState) + '"></div></div>'
+    + "<p>" + note + "</p>"
+    + hbHtml + "</div>";
+  if (!__hbTimer) startHeartbeat();
+  drawHeartbeat();
+}
+
+// --- Operating costs (measured) + road to break-even (V3) ---
+function renderCostPanel(costs, power, rollups) {
+  const el = document.getElementById("costPanel");
+  let ct = "";
+  if (power) {
+    const va = (power.last_watts !== undefined && power.last_watts !== null) ? power.last_watts : null;
+    const volts = null; // volts/amps live in the latest 5-min sample, not the energy file
+    const h = lastReal.host || {};
+    const voltsNow = (h.power_volts !== null && h.power_volts !== undefined) ? h.power_volts : null;
+    const ampsNow = (h.power_amps !== null && h.power_amps !== undefined) ? h.power_amps : null;
+    const vaNow = (voltsNow !== null && ampsNow !== null) ? (voltsNow * ampsNow).toFixed(1) : null;
+    ct += "<p><b>MEASURED</b> — power right now: <b>" + (h.power_watts !== null && h.power_watts !== undefined ? h.power_watts : "—") + " W</b>"
+      + (vaNow ? " (" + voltsNow + " V × " + ampsNow + " A = " + vaNow + " VA at the plug; the sensor reads real power)" : "")
+      + ". Average since measurement started: <b>" + power.avg_watts + " W</b> over " + power.measured_hours + " hours.</p>"
+      + "<table><tr><th></th><th>Energy</th><th>Cost</th></tr>"
+      + "<tr><td><b>Today</b></td><td>" + power.today.kwh.toFixed(3) + " kWh</td><td>$" + power.today.usd.toFixed(4) + "</td></tr>"
+      + "<tr><td><b>This month</b></td><td>" + power.month.kwh.toFixed(3) + " kWh</td><td>$" + power.month.usd.toFixed(4) + "</td></tr>"
+      + "<tr><td><b>At this rate</b></td><td>" + (power.avg_watts * 24 / 1000).toFixed(2) + " kWh/day</td><td>$" + power.power_usd_per_day.toFixed(2) + "/day · $" + (power.power_usd_per_day * 30).toFixed(2) + "/30 days · <b>$" + power.projected_usd_per_year.toFixed(0) + "/year</b></td></tr>"
+      + "</table>"
+      + "<p class=\"muted\">Source: Dell iDRAC &ldquo;Pwr Consumption&rdquo; sensor via local IPMI, read every 5 minutes at $"
+      + power.usd_per_kwh + "/kWh. Measured since " + fmtTime(power.started_ts) + "."
+      + (power.measured_hours < 24 ? " The daily rate is still settling — the first full day of data lands after 24 hours of measurement." : "")
+      + " The sensor reads the board's power; wall power runs a little higher because of PSU losses — a plug-in meter at the wall is the final check.</p>";
+  } else if (costs) {
+    ct += "<p><b>MODELED (not measured)</b> — power: " + costs.power_w_avg + " W average, " + costs.power_w_peak
+      + " W peak at $" + costs.electricity_usd_per_kwh + "/kWh = $"
+      + costs.power_usd_per_day + "/day, $" + costs.power_usd_per_30d + "/30 days. "
+      + "<span class=\"muted\">Source: " + costs.source + "</span></p>"
+      + "<p>Measured power is not available — the BMC sensor did not answer. To get real numbers, put a plug-in power meter (or a smart plug with power monitoring) on the R320's power cord and tell the watcher its readings.</p>";
+  } else {
+    el.innerHTML = "<p>Cost model not written yet — the rollup job creates it.</p>";
+    return;
+  }
+  if (rollups && rollups.windows) {
+    const basis = rollups.cost_basis === "measured"
+      ? "Window power costs use the measured $" + Number(rollups.power_usd_per_day).toFixed(2) + "/day rate"
+      : "Window power costs use the modeled $" + Number(costs ? costs.power_usd_per_day : 0.43).toFixed(2) + "/day rate";
+    ct += "<p class=\"muted\">" + basis + ".</p>"
+      + "<table><tr><th>Window</th><th>Revenue</th><th>Power cost</th>"
+      + "<th>Balance</th><th>Hours sold</th><th>Verdict</th></tr>";
+    ["day", "week", "month", "year"].forEach(k => {
+      const w = rollups.windows[k];
+      if (!w || !w.costs) return;
+      const c = w.costs;
+      const cls = c.verdict === "covers costs" ? "ok" : (c.verdict === "no revenue yet" ? "warn" : "bad");
+      ct += "<tr><td><b>" + w.label + "</b></td><td>$" + c.revenue_usd.toFixed(2)
+        + "</td><td>$" + c.power_cost_usd.toFixed(2) + "</td><td>$" + c.balance_usd.toFixed(2)
+        + "</td><td>" + c.hours_sold + "</td>"
+        + "<td><span class=\"banner " + cls + "\" style=\"padding:0.1em 0.5em\">" + c.verdict + "</span></td></tr>";
+    });
+    ct += "</table>";
+  }
+  if (costs && costs.unknown_costs && costs.unknown_costs.length) {
+    ct += "<p class=\"muted\">Not in the comparison (unknown, not zero): "
+      + costs.unknown_costs.join("; ") + ".</p>";
+  }
+  el.innerHTML = ct;
+}
+
+// Road to break-even: measured cost vs money made, hour by hour over
+// the last 24 hours, plus the demo pricing model (shared by the money
+// meter and the what-if math) and the per-VM live rates.
+function renderBreakeven() {
+  const el = document.getElementById("breakevenPanel");
+  const power = lastReal.power;
+  const costs = lastReal.costs;
+  const dl = lastReal.demoLedger;
+  const realRevenue = (lastReal.ledger && lastReal.ledger.total_usd) || 0;
+  const annual = power ? power.projected_usd_per_year
+    : (costs ? Math.round(costs.power_usd_per_day * 365) : null);
+  const annualLabel = power ? "measured" : "modeled";
+  let html = "";
+  if (annual === null || annual === undefined) {
+    html += "<p>No cost data yet — the rollup job and the power collector have not written any.</p>";
+  } else {
+    const totalCost = power ? power.total_usd : 0;
+    const t24 = dl ? demo24hTotal(dl) : { money: 0, power: 0 };
+    const covered = annual > 0 ? Math.min(100, (realRevenue / annual) * 100) : 0;
+    html += "<p>The year costs about <b>$" + annual + "</b> at the current " + annualLabel + " rate — that is the number revenue has to beat. "
+      + "Measured cost so far: <b>$" + totalCost.toFixed(4) + "</b>"
+      + (power ? " (since " + fmtTime(power.started_ts) + ")" : "")
+      + ". Real revenue: <b>" + fmtMoney(realRevenue) + "</b>"
+      + (realRevenue > 0 ? " — " + covered.toFixed(1) + "% of the year covered." : " — no clients yet, so the demo meter below is the only money moving.")
+      + "</p>"
+      + "<p><b>SIMULATED demo, last 24h:</b> money made " + fmtMoney(t24.money) + " against power cost " + fmtMoney(t24.power)
+      + (t24.money >= t24.power ? " — demo money is ahead of power cost in this window." : " — demo money is behind power cost in this window.")
+      + "</p>"
+      + '<canvas id="beChart" width="1000" height="260"></canvas>'
+      + '<p class="muted" id="beChartNote"></p>';
+  }
+  // Per-VM live effective rates (demo pricing, from the latest sample).
+  const m = demoModel();
+  const running = (lastReal.vms || []).filter(v => v.status === "running");
+  if (running.length) {
+    html += "<p><b>Live demo rate per VM — SIMULATED</b> (base $" + m.base_usd_per_hr + "/hr + $" + m.cpu_usd_per_vcpu_hr
+      + "/hr per vCPU burned + $" + m.mem_usd_per_gb_hr + "/hr per GB held; the more a VM uses, the higher its rate):</p>"
+      + "<table><tr><th>VM</th><th>CPU</th><th>Mem used</th><th>Effective $/hr</th><th>At this load, $/month</th></tr>";
+    running.forEach(v => {
+      const rate = effectiveRate(v);
+      html += "<tr><td><b>" + v.vmid + "</b> " + (v.name || "") + "</td><td>" + fmtPct(v.cpu_percent) + "</td><td>" + fmtBytes(v.mem_used) + "</td><td><b>$" + rate.toFixed(4) + "</b></td><td>$" + (rate * 24 * 30).toFixed(2) + "</td></tr>";
+    });
+    html += "</table>";
+    if (annual) {
+      const monthlyPerVm = running.map(v => effectiveRate(v) * 24 * 30);
+      const best = Math.max.apply(null, monthlyPerVm);
+      const clientMonths = best > 0 ? (annual / best) : null;
+      html += "<p class=\"muted\">What-if, SIMULATED: at its current load the hardest-working VM earns about $"
+        + best.toFixed(2) + "/month. At that pace it takes <b>" + (clientMonths ? clientMonths.toFixed(1) : "—")
+        + " client-months</b> to cover the year's $" + annual + " power cost — one VM for "
+        + (clientMonths ? clientMonths.toFixed(1) : "—") + " months, or "
+        + (clientMonths ? Math.ceil(clientMonths / 12) : "—") + " VMs for a year. Change the prices below and the math follows.</p>";
+    }
+  } else {
+    html += "<p class=\"muted\">No VMs running right now — nothing is earning demo money.</p>";
+  }
+  // Demo pricing model settings (shared by the meter and the what-if).
+  html += "<p><b>Demo pricing model — SIMULATED, not real prices.</b> VM pricing is suspended/unconfirmed; these numbers only drive the demo meter and the chart. Changing them affects future accrual only — past hours keep the rates they accrued at.</p>"
+    + '<div class="simrow">'
+    + '<label>Base $/hr <input id="demoBase" type="number" step="0.001" min="0" max="10" value="' + m.base_usd_per_hr + '" style="width:6em"></label> '
+    + '<label>CPU $/hr per vCPU <input id="demoCpu" type="number" step="0.001" min="0" max="10" value="' + m.cpu_usd_per_vcpu_hr + '" style="width:6em"></label> '
+    + '<label>RAM $/hr per GB <input id="demoMem" type="number" step="0.001" min="0" max="10" value="' + m.mem_usd_per_gb_hr + '" style="width:6em"></label> '
+    + '<button onclick="saveDemoRates()">Save demo prices</button> <span class="muted" id="demoRatesMsg"></span></div>';
+  el.innerHTML = html;
+  drawBeChart();
+}
+
+// Fundraiser thermometer: today's SIMULATED demo money against today's
+// MEASURED power cost. Goal = one full day of power at the measured
+// daily rate ($0.28/day). The bar fills as the day goes on and resets
+// at midnight; the annual cost (~$103/yr) is context, not the bar.
+function renderFundraiser() {
+  const el = document.getElementById("fundraiserPanel");
+  const power = lastReal.power;
+  const dl = lastReal.demoLedger;
+  if (!power || !dl) { el.innerHTML = "<p>No cost or demo data yet.</p>"; return; }
+  const goal = (power.power_usd_per_day !== null && power.power_usd_per_day !== undefined) ? power.power_usd_per_day : 0;
+  const money = (dl.today && dl.today.money_usd) || 0;
+  const costToday = (power.today && power.today.usd) || 0;
+  const annual = power.projected_usd_per_year;
+  if (goal <= 0) { el.innerHTML = "<p>No measured daily rate yet — the power collector has not written one.</p>"; return; }
+  const pct = Math.min(100, (money / goal) * 100);
+  const remaining = Math.max(0, goal - money);
+  const paid = money >= goal;
+  el.innerHTML = '<div class="fundraiser">'
+    + '<p class="fund-big">' + (paid ? "<b>Today has paid for itself.</b>" : "<b>" + fmtMoney(remaining) + " to go until today pays for itself.</b>") + "</p>"
+    + '<div class="fund-bar"><div class="fund-fill" style="width:' + pct.toFixed(1) + '%"></div></div>'
+    + "<p>" + fmtMoney(money) + " of " + fmtMoney(goal) + " — " + pct.toFixed(0) + "% of the day's power cost covered.</p>"
+    + "<p><b>SIMULATED</b> demo money today: " + fmtMoney(money) + ". <b>MEASURED</b> power cost today so far: " + fmtMoney(costToday) + " (goal for the full day: " + fmtMoney(goal) + ").</p>"
+    + (annual ? "<p class=\"muted\">The year's cost to beat is about " + fmtMoney(annual) + " at the measured rate — that is the context, not this bar. This bar is one day.</p>" : "")
+    + "</div>";
+}
+
+async function saveDemoRates() {
+  const msg = document.getElementById("demoRatesMsg");
+  const body = {
+    base_usd_per_hr: Number(document.getElementById("demoBase").value),
+    cpu_usd_per_vcpu_hr: Number(document.getElementById("demoCpu").value),
+    mem_usd_per_gb_hr: Number(document.getElementById("demoMem").value)
+  };
+  msg.textContent = "Saving…";
+  try {
+    const r = await fetch("/api/demo_rates", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const d = await r.json();
+    if (d.ok) {
+      msg.textContent = "Saved — future hours accrue at the new prices.";
+      loadAll();
+    } else {
+      msg.textContent = "Not saved: " + (d.error || "unknown error");
+    }
+  } catch (e) {
+    msg.textContent = "Not saved: " + e.message;
+  }
+}
+
+// 24h chart: per-hour money (green bars) and power cost (orange bars)
+// with cumulative running-total lines on top — the crossing point is
+// where cumulative demo money first passes cumulative power cost.
+function drawBeChart() {
+  const cv = document.getElementById("beChart");
+  if (!cv) return;
+  const ctx = cv.getContext("2d");
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  const dl = lastReal.demoLedger;
+  const hours = (dl && dl.hours) ? dl.hours.slice(-24) : [];
+  const note = document.getElementById("beChartNote");
+  if (!hours.length) {
+    ctx.fillStyle = "#9aa4b2"; ctx.font = "16px sans-serif";
+    ctx.fillText("No demo hours yet — accrual started with V3; the chart fills in as the collector runs.", 20, H / 2);
+    if (note) note.textContent = "";
+    return;
+  }
+  let cumM = 0, cumP = 0;
+  const pts = hours.map(h => {
+    cumM += h.money_usd || 0;
+    cumP += h.power_usd || 0;
+    return { hour: h.hour, money: h.money_usd || 0, power: h.power_usd || 0, cumM: cumM, cumP: cumP };
+  });
+  const ymax = Math.max.apply(null, pts.map(p => Math.max(p.cumM, p.cumP, p.money, p.power))) * 1.15 || 0.01;
+  const L = 60, R = 12, T = 14, B = 28;
+  const x = i => L + (i / Math.max(pts.length - 1, 1)) * (W - L - R);
+  const y = v => (H - B) - (Math.min(Math.max(v, 0), ymax) / ymax) * (H - T - B);
+  ctx.strokeStyle = "#2a2f3a";
+  ctx.beginPath();
+  for (let p = 0; p <= 100; p += 25) {
+    const yy = (H - B) - (p / 100) * (H - T - B);
+    ctx.moveTo(L, yy); ctx.lineTo(W - R, yy);
+  }
+  ctx.stroke();
+  ctx.fillStyle = "#9aa4b2"; ctx.font = "12px sans-serif";
+  ctx.fillText("$" + ymax.toFixed(2), 5, T + 4);
+  ctx.fillText("$0.00", 5, H - B + 4);
+  ctx.fillText(pts[0].hour.replace("T", " "), L, H - 8);
+  ctx.fillText(pts[pts.length - 1].hour.replace("T", " "), W - 110, H - 8);
+  const bw = Math.max(2, (W - L - R) / Math.max(pts.length, 1) * 0.35);
+  pts.forEach((p, i) => {
+    ctx.fillStyle = "rgba(74, 222, 128, 0.45)";
+    ctx.fillRect(x(i) - bw, y(p.money), bw, (H - B) - y(p.money));
+    ctx.fillStyle = "rgba(251, 146, 60, 0.55)";
+    ctx.fillRect(x(i) + 1, y(p.power), bw, (H - B) - y(p.power));
+  });
+  const line = (get, color, dash) => {
+    ctx.strokeStyle = color; ctx.lineWidth = 2;
+    if (dash) ctx.setLineDash([6, 4]); else ctx.setLineDash([]);
+    ctx.beginPath();
+    pts.forEach((p, i) => { const xx = x(i), yy = y(get(p)); if (i === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy); });
+    ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1;
+  };
+  line(p => p.cumM, "#4ade80", false);
+  line(p => p.cumP, "#fb923c", true);
+  let cross = -1;
+  for (let i = 0; i < pts.length; i++) {
+    if (pts[i].cumM >= pts[i].cumP && pts[i].cumM > 0) { cross = i; break; }
+  }
+  if (cross >= 0) {
+    ctx.fillStyle = "#4ade80";
+    ctx.beginPath(); ctx.arc(x(cross), y(pts[cross].cumM), 5, 0, 2 * Math.PI); ctx.fill();
+    ctx.font = "12px sans-serif";
+    ctx.fillText("break-even " + pts[cross].hour.replace("T", " "), Math.min(x(cross) + 8, W - 170), Math.max(y(pts[cross].cumM) - 8, T + 10));
+  }
+  ctx.font = "12px sans-serif";
+  ctx.fillStyle = "#4ade80"; ctx.fillText("— cumulative demo money", L, T + 12);
+  ctx.fillStyle = "#fb923c"; ctx.fillText("- - cumulative power cost", L + 180, T + 12);
+  ctx.fillStyle = "rgba(74, 222, 128, 0.6)"; ctx.fillText("▮ money/hr", L + 380, T + 12);
+  ctx.fillStyle = "rgba(251, 146, 60, 0.8)"; ctx.fillText("▮ power/hr", L + 480, T + 12);
+  if (note) {
+    note.textContent = hours.length + " of the last 24 hours on the chart"
+      + (cross >= 0 ? " — cumulative demo money passed cumulative power cost at " + pts[cross].hour.replace("T", " ") + "."
+        : " — cumulative demo money has not passed cumulative power cost in this window yet.")
+      + " Bars are per-hour; lines are running totals.";
+  }
+}
+
+async function loadAll() {
+  const [pve, hist, net, conns, start, rollups, ledger, costs, connsWide, vncStatus, power, demoRates, demoLedger] = await Promise.all([
+    fetch("/api/pve").then(r => r.json()),
+    fetch("/api/pve_history?n=2016").then(r => r.json()),
+    fetch("/api/net").then(r => r.json()),
+    fetch("/api/net_connections?n=100").then(r => r.json()),
+    fetch("/api/test_start").then(r => r.json()),
+    fetch("/api/rollups").then(r => r.json()).catch(() => null),
+    fetch("/api/ledger").then(r => r.json()).catch(() => null),
+    fetch("/api/costs").then(r => r.json()).catch(() => null),
+    fetch("/api/net_connections?n=1000").then(r => r.json()).catch(() => []),
+    fetch("/api/vnc_status").then(r => r.json()).catch(() => null),
+    fetch("/api/power").then(r => r.json()).catch(() => null),
+    fetch("/api/demo_rates").then(r => r.json()).catch(() => null),
+    fetch("/api/demo_ledger").then(r => r.json()).catch(() => null)
+  ]);
+
+  const banner = document.getElementById("banner");
+  const pveOk = pve.status && pve.status.ok;
+  const latest = pve.latest;
+  const now = Math.floor(Date.now() / 1000);
+  if (!pveOk) {
+    banner.className = "banner bad";
+    banner.textContent = "Proxmox API unavailable"
+      + (pve.status && pve.status.error ? ": " + pve.status.error : " (no status yet)")
+      + " — host and VM numbers below are not live.";
+  } else if (!latest) {
+    banner.className = "banner warn";
+    banner.textContent = "API reachable, but no sample written yet. Wait for the next 5-minute collection.";
+  } else if (now - latest.ts > 600) {
+    banner.className = "banner warn";
+    banner.textContent = "Last sample is stale ("
+      + fmtTime(latest.ts) + "). The collector may have stopped — check the timer on the host.";
+  } else {
+    banner.className = "banner ok";
+    banner.textContent = "Live. Last sample " + fmtTime(latest.ts)
+      + " (" + (pve.status.vm_count !== undefined ? pve.status.vm_count : "?") + " VMs).";
+  }
+
+  document.getElementById("refreshMeta").textContent =
+    "Last updated " + fmtTime(Math.floor(Date.now() / 1000)) +
+    " · " + hist.length + " samples on file (one every 5 minutes) · auto-refresh every 60 seconds.";
+
+  if (latest && latest.host) {
+    const h = latest.host;
+    const tempCard = (h.cpu_temp_max_c === null || h.cpu_temp_max_c === undefined) ? "—"
+      : h.cpu_temp_max_c.toFixed(1) + "°C (" + h.cpu_temp_max_f.toFixed(1) + "°F)";
+    const pubIp = (h.public_ip === null || h.public_ip === undefined) ? "—" : h.public_ip;
+    const pubSub = (h.public_ip === null || h.public_ip === undefined)
+      ? "public IP lookup failed — retrying"
+      : ((h.public_isp || "ISP unknown") + (h.public_ip_stale ? " · cached, stale" : ""));
+    const sw = h.swarm || {};
+    const swTs = sw.tailscale || {};
+    const swWg = sw.wireguard || {};
+    const swarmBig = (!swTs.online && !swWg.joined) ? "Not joined"
+      : (swTs.online && swWg.joined) ? "In the swarm" : "Tailscale only";
+    const swarmSub = "Tailscale " + (swTs.online ? (swTs.ip || "?") + " · " + swTs.peers + " peer" + (swTs.peers === 1 ? "" : "s") : "offline")
+      + " · WG mesh: " + (swWg.joined
+        ? (swWg.ip || "?") + " · " + swWg.peers + " peer" + (swWg.peers === 1 ? "" : "s") + (swWg.last_handshake ? " · handshake " + swWg.last_handshake : "")
+        : "not joined yet");
+    // Black Mesh peer list: this node first, then online, unknown,
+    // offline — each alphabetical. State comes from reachability
+    // (collector): "-" in tailscale status means IDLE, not offline,
+    // so an idle peer reads "online · idle" and is never dimmed.
+    // An offline row reads "Tailscale: offline": that is the
+    // Tailscale link being down, not the device being unreachable.
+    // An unknown row reads "state unknown" and is not dimmed either.
+    // The mesh column stays "—" until the mesh controller maps mesh
+    // peers to names; the collector fills mesh_ip per peer then.
+    const stateRank = function (p) {
+      const s = p.state || (p.online ? "online" : "offline");
+      return s === "online" ? 0 : (s === "unknown" ? 1 : 2);
+    };
+    const peerRows = (swTs.peers_list || []).slice().sort(function (a, b) {
+      if (a.this_node !== b.this_node) return a.this_node ? -1 : 1;
+      if (stateRank(a) !== stateRank(b)) return stateRank(a) - stateRank(b);
+      return String(a.shorthand || a.name).localeCompare(String(b.shorthand || b.name));
+    }).map(function (p) {
+      const mesh = p.mesh_ip ? ("mesh " + p.mesh_ip) : "mesh —";
+      const tech = (p.shorthand && p.shorthand !== p.name) ? ' <span class="peer-tech">' + escHtml(p.name) + '</span>' : "";
+      const tag = p.this_node ? ' <span class="peer-tag">(this node)</span>' : "";
+      const st = p.state || (p.online ? "online" : "offline");
+      const status = p.this_node ? "● this node"
+        : (st === "offline" ? "○ " + escHtml(p.detail || "Tailscale: offline")
+        : (st === "unknown" ? "○ " + escHtml(p.detail || "state unknown")
+        : "● " + escHtml(p.detail || "online")));
+      return '<div class="peer-row' + (st === "offline" ? " off" : "") + '">' + peerIcon(p.kind || "unknown")
+        + '<span class="peer-name">' + escHtml(p.shorthand || p.name) + "</span>" + tech + tag
+        + '<span class="peer-ip">' + escHtml(p.ip || "?") + '</span>'
+        + '<span class="peer-mesh">' + escHtml(mesh) + '</span>'
+        + '<span class="peer-status">' + status + "</span></div>";
+    }).join("");
+    // Network card: live 5-minute average throughput on the uplink.
+    // The ceiling is the Spectrum plan as measured Oct 21 — a static
+    // reference, never presented as a live reading.
+    const net = h.net || {};
+    const netBig = (net.rx_mbps === null || net.rx_mbps === undefined) ? "—"
+      : "↓ " + Number(net.rx_mbps).toFixed(1) + " Mbps · ↑ " + (net.tx_mbps === null || net.tx_mbps === undefined ? "—" : Number(net.tx_mbps).toFixed(1)) + " Mbps";
+    const netSub = (net.iface ? net.iface + " · avg over last " + (net.interval_seconds ? Math.max(1, Math.round(net.interval_seconds / 60)) + " min" : "5 min") : "collecting first sample")
+      + " · ceiling 94.8↓ / 22.2↑ Mbps (Spectrum, measured Oct 21)";
+    // Disk card: live thin-pool usage + SMART health (live, or the
+    // Oct 21 audit figures labeled as last-known — never a fresh
+    // verdict from old numbers).
+    const dk = h.disk || {};
+    const sm = dk.smart || {};
+    const diskBig = (dk.used_gb === null || dk.used_gb === undefined) ? "—"
+      : Number(dk.used_gb).toFixed(1) + " GB used of " + Number(dk.total_gb).toFixed(1) + " GB (" + Number(dk.used_pct).toFixed(1) + "%)";
+    const diskSub = (dk.pool ? dk.pool + " thin pool · " : "")
+      + "SMART: " + (sm.verdict || "unknown")
+      + (sm.hours !== null && sm.hours !== undefined ? " · " + Number(sm.hours).toLocaleString() + " hrs" : "")
+      + (sm.reallocated !== null && sm.reallocated !== undefined ? " · " + sm.reallocated + " reallocated" : "")
+      + (sm.offline_uncorrectable !== null && sm.offline_uncorrectable !== undefined ? " · " + sm.offline_uncorrectable + " offline-uncorrectable" : "")
+      + (sm.source === "audit-2026-10-21" ? " (last known, Oct 21 audit)" : sm.source === "live" ? " (live)" : "");
+    // Power card: compact at-a-glance (the cost panel keeps the
+    // detail: kWh, $/day, $/year). Watts come from the host sample;
+    // dollars from the /api/power fetch already on the page.
+    const pwW = (h.power_watts === null || h.power_watts === undefined) ? "—" : Number(h.power_watts).toFixed(0) + " W";
+    const pwSub = (power && power.power_usd_per_day !== undefined && power.power_usd_per_day !== null)
+      ? "$" + Number(power.power_usd_per_day).toFixed(2) + "/day · $" + Number(power.projected_usd_per_year).toFixed(0) + "/yr (MEASURED)"
+      : "MEASURED — see cost panel";
+    document.getElementById("hostCards").innerHTML =
+      '<div class="card">CPU<br><b>' + fmtPct(h.cpu_percent) + '</b></div>'
+      + '<div class="card">Memory<br><b>' + fmtPct(h.mem_percent) + '</b></div>'
+      + '<div class="card">Load<br><b>' + (h.loadavg ? h.loadavg.join(" ") : "—") + '</b></div>'
+      + '<div class="card">Uptime<br><b>' + fmtUptime(h.uptime_seconds) + '</b></div>'
+      + '<div class="card">CPU temp<br><b>' + tempCard + '</b></div>'
+      + '<div class="card">Public IP<br><b>' + pubIp + '</b><br><span class="muted">' + pubSub + '</span></div>'
+      + '<div class="card wide swarm-card"><div class="swarm-head"><span class="swarm-title">Black Mesh</span><b>' + swarmBig + '</b><span class="muted">' + swarmSub + '</span></div><div class="peer-list">' + (peerRows || '<div class="muted">No peers listed yet.</div>') + '</div></div>'
+      + '<div class="card">Network<br><b>' + netBig + '</b><br><span class="muted">' + netSub + '</span></div>'
+      + '<div class="card">Disk<br><b>' + diskBig + '</b><br><span class="muted">' + diskSub + '</span></div>'
+      + '<div class="card">Power<br><b>' + pwW + '</b><br><span class="muted">' + pwSub + '</span></div>';
+    document.getElementById("hostMeta").textContent =
+      "Memory: " + fmtBytes(h.mem_used) + " of " + fmtBytes(h.mem_total) + ".";
+    renderReserve(h);
+  } else {
+    document.getElementById("hostCards").innerHTML = "<p>No host data yet.</p>";
+    renderReserve(null);
+  }
+
+  // Globe state from the real feeds; the live feed drives the arcs.
+  lastReal.host = latest ? latest.host : null;
+  lastReal.sampleTs = latest ? latest.ts : 0;
+  lastReal.vnc = vncStatus;
+  lastReal.vms = latest ? (latest.vms || []) : [];
+  lastReal.costs = costs;
+  lastReal.power = (power && power.available !== false) ? power : null;
+  lastReal.demoRates = demoRates;
+  lastReal.demoLedger = (demoLedger && demoLedger.available !== false) ? demoLedger : null;
+  lastReal.conns = conns || [];
+  lastReal.hist = hist || [];
+  lastReal.ledger = ledger || { entries: [], total_usd: 0 };
+  lastReal.netFlags = (net.latest && net.latest.flags) || [];
+  renderGlobe();
+
+  renderVmTable();
+
+  const markers = [];
+  if (start && start.started && start.start_epoch) {
+    CHECKPOINTS.forEach(c => markers.push({ label: c.label, ts: start.start_epoch + c.offset }));
+  }
+  drawChart("cpuChart", hist, s => (s.host ? s.host.cpu_percent : null), markers);
+  drawChart("memChart", hist, s => (s.host ? s.host.mem_percent : null), markers);
+  drawChart("tempChart", hist, s => (s.host ? s.host.cpu_temp_max_c : null), markers, {ymax: 100, unit: "°C", color: "#fb923c"});
+  const tmeta = document.getElementById("tempMeta");
+  if (latest && latest.host && latest.host.cpu_temp_max_c !== null && latest.host.cpu_temp_max_c !== undefined) {
+    tmeta.textContent = "Now: max core " + latest.host.cpu_temp_max_c.toFixed(1) + "°C (" + latest.host.cpu_temp_max_f.toFixed(1) + "°F)"
+      + (latest.host.cpu_temps_c ? " — per core: " + latest.host.cpu_temps_c.map(v => v.toFixed(1)).join(", ") + "°C" : "")
+      + ". Samples from before the temperature collector landed carry no temp data, so the line starts when temps appear.";
+  } else {
+    tmeta.textContent = "No temperature data yet — the collector has not written any.";
+  }
+  document.getElementById("chartMeta").textContent =
+    hist.length + " samples on the chart (one every 5 minutes)."
+    + (markers.length ? "" : " Mark a test start on the host to draw checkpoint lines.");
+  const cpuMax = hist.length ? Math.max.apply(null, hist.map(s => (s.host && s.host.cpu_percent !== null && s.host.cpu_percent !== undefined) ? s.host.cpu_percent : 0)) : 0;
+  const anyRunning = (latest && latest.vms || []).some(v => v.status === "running");
+  if (!anyRunning && cpuMax < 25) {
+    document.getElementById("chartMeta").textContent +=
+      " The lines look flat because the host is idle — both VMs are stopped and host CPU stays under 25%. That is the real data, not a stuck chart.";
+  }
+
+  if (start && start.started && start.start_epoch) {
+    let cp = "<p>Run started " + fmtTime(start.start_epoch) + ".</p><table>"
+      + "<tr><th>Checkpoint</th><th>Lands at</th><th>State</th></tr>";
+    CHECKPOINTS.forEach(c => {
+      const at = start.start_epoch + c.offset;
+      cp += "<tr><td>" + c.label + "</td><td>" + fmtTime(at) + "</td><td>"
+        + (at <= now ? "reached" : "upcoming") + "</td></tr>";
+    });
+    document.getElementById("checkpoints").innerHTML = cp + "</table>";
+  } else {
+    document.getElementById("checkpoints").innerHTML =
+      "<p>No gauging run marked yet. On the host, run "
+      + "<code>bash mark_test_start.sh</code> when the run begins.</p>";
+  }
+
+  // --- Long-horizon rollups ---
+  if (!rollups || rollups.available === false) {
+    document.getElementById("rollupTable").innerHTML =
+      "<p>No rollups computed yet. The hourly rollup job writes them — "
+      + "check the r320-watcher-rollup timer on the host.</p>";
+    document.getElementById("rollupMeta").textContent = "";
+  } else {
+    const histDays = rollups.history_days;
+    document.getElementById("rollupMeta").textContent =
+      "History on file: " + rollups.history_samples + " samples covering "
+      + histDays + " day(s) since "
+      + (rollups.history_first_ts ? fmtTime(rollups.history_first_ts) : "—")
+      + ". Rollups generated " + fmtTime(rollups.generated_ts)
+      + " from " + (rollups.daily_records || 0) + " daily record(s). "
+      + "Windows with low coverage are views filling in, not verdicts.";
+    let rt = "<table><tr><th>Window</th><th>Coverage</th>"
+      + "<th>Uptime while observed</th><th>Downtime</th><th>Reboots</th>"
+      + "<th>Host CPU avg / max</th><th>Host mem avg / max</th>"
+      + "<th>Load avg</th><th>Net in / out</th></tr>";
+    ["day", "week", "month", "year"].forEach(k => {
+      const w = rollups.windows[k];
+      if (!w) return;
+      const covNote = w.history_covers_full_window ? ""
+        : " (only " + (w.span_hours !== undefined ? w.span_hours : "?") + "h on file"
+          + (w.days_covered !== undefined ? ", " + w.days_covered + " of " + w.days_in_window + " days" : "") + ")";
+      rt += "<tr><td><b>" + w.label + "</b>" + covNote + "</td>"
+        + "<td>" + fmtPct(w.coverage_pct) + " (" + w.samples_present + " / " + w.samples_expected + " samples)</td>"
+        + "<td>" + fmtPct(w.uptime_pct_of_covered) + "</td>"
+        + "<td>" + fmtUptime(w.downtime_seconds) + "</td>"
+        + "<td>" + w.reboots_detected + "</td>"
+        + "<td>" + fmtPct(w.host_cpu_avg) + " / " + fmtPct(w.host_cpu_max) + "</td>"
+        + "<td>" + fmtPct(w.host_mem_avg) + " / " + fmtPct(w.host_mem_max) + "</td>"
+        + "<td>" + (w.host_load1_avg === null || w.host_load1_avg === undefined ? "—" : w.host_load1_avg) + "</td>"
+        + "<td>" + fmtBytes(w.net_in_bytes_total) + " / " + fmtBytes(w.net_out_bytes_total) + "</td></tr>";
+      if (w.vms && w.vms.length) {
+        w.vms.forEach(v => {
+          rt += "<tr><td class=\"muted\">&nbsp;&nbsp;VM " + v.vmid + " " + (v.name || "")
+            + "</td><td colspan=\"2\">running " + fmtUptime(v.running_seconds) + "</td>"
+            + "<td colspan=\"2\">CPU " + fmtPct(v.cpu_avg) + " / " + fmtPct(v.cpu_max) + "</td>"
+            + "<td colspan=\"2\">mem " + fmtPct(v.mem_avg) + " / " + fmtPct(v.mem_max) + "</td>"
+            + "<td colspan=\"2\">net " + fmtBytes(v.net_in_bytes) + " / " + fmtBytes(v.net_out_bytes) + "</td></tr>";
+        });
+      }
+    });
+    document.getElementById("rollupTable").innerHTML = rt + "</table>";
+  }
+
+  // --- Client ledger ---
+  const entries = (ledger && ledger.entries) ? ledger.entries : [];
+  if (!entries.length) {
+    document.getElementById("ledgerPanel").innerHTML =
+      "<p><b>No clients yet</b> — no time sold, no payments recorded. "
+      + "When a client buys VM time, an entry is added on the host "
+      + "(<code>bash ledger_add.sh --client NAME --vmid ID --hours H --amount USD</code>). "
+      + "Nothing here is a placeholder zero; the ledger is simply empty.</p>";
+  } else {
+    let lt = "<table><tr><th>Date</th><th>Client</th><th>VM</th><th>Hours</th><th>Paid</th><th>Note</th></tr>";
+    entries.slice().reverse().forEach(e => {
+      lt += "<tr><td>" + fmtTime(e.ts) + "</td><td>" + e.client + "</td><td>" + e.vmid
+        + "</td><td>" + e.hours + "</td><td>$" + e.amount_usd + "</td><td>" + (e.note || "—") + "</td></tr>";
+    });
+    const totH = entries.reduce((a, e) => a + (e.hours || 0), 0);
+    const totR = entries.reduce((a, e) => a + (e.amount_usd || 0), 0);
+    lt += "</table><p>Totals: " + entries.length + " sale(s), " + totH + " hours sold, $"
+      + totR.toFixed(2) + " received.</p>";
+    document.getElementById("ledgerPanel").innerHTML = lt;
+  }
+
+  // --- Operating costs (measured) + road to break-even ---
+  renderCostPanel(costs, lastReal.power, rollups);
+  renderBreakeven();
+  renderFundraiser();
+
+  const netLatest = net.latest;
+  if (!netLatest) {
+    document.getElementById("idsPanel").innerHTML = "<p>No network data yet.</p>";
+  } else {
+    let html = "<p>Connections in last sample: " + netLatest.connections.length
+      + " (source: " + netLatest.connection_source + "). GeoIP database loaded: "
+      + (netLatest.geoip_loaded ? "yes" : "no — countries read unknown") + ".</p>";
+    if (netLatest.flags && netLatest.flags.length) {
+      html += "<p>Flags:</p><ul>";
+      netLatest.flags.forEach(f => {
+        html += '<li><span class="flag">' + f.type + "</span> " + flagText(f) + "</li>";
+      });
+      html += "</ul>";
+    } else {
+      html += "<p>No IDS flags in the last sample.</p>";
+    }
+    if (netLatest.failed_logins && netLatest.failed_logins.length) {
+      html += "<p>Failed SSH logins (last window, source: " + netLatest.failed_login_source + "):</p><ul>";
+      netLatest.failed_logins.forEach(f => {
+        html += "<li>" + f.src + ": " + f.count + " in " + f.window_minutes + " minutes</li>";
+      });
+      html += "</ul>";
+    }
+    if (netLatest.tap_counters) {
+      html += "<p>Per-VM tap interface bytes:</p><ul>";
+      Object.keys(netLatest.tap_counters).forEach(vmid => {
+        const t = netLatest.tap_counters[vmid];
+        html += "<li>VM " + vmid + ": in " + fmtBytes(t.rx_bytes) + ", out " + fmtBytes(t.tx_bytes) + "</li>";
+      });
+      html += "</ul>";
+    }
+    document.getElementById("idsPanel").innerHTML = html;
+  }
+
+  renderBasicIds(connsWide || [], netLatest);
+
+  if (conns && conns.length) {
+    let rows = "<table><tr><th>Time</th><th>VM</th><th>From</th><th>To</th>"
+      + "<th>Port</th><th>Proto</th><th>Country</th><th>Host name</th></tr>";
+    conns.slice().reverse().forEach(c => {
+      rows += "<tr><td>" + fmtTime(c.ts) + "</td><td>" + c.vm + "</td><td>" + c.src
+        + "</td><td>" + c.dst + "</td><td>" + (c.dst_port === null ? "—" : c.dst_port)
+        + "</td><td>" + c.proto + "</td><td>"
+        + (c.country ? c.country + (c.country_name ? " (" + c.country_name + ")" : "") : "unknown")
+        + "</td><td>" + (c.hostname || "—") + "</td></tr>";
+    });
+    document.getElementById("connTable").innerHTML = rows + "</table>";
+  } else {
+    document.getElementById("connTable").innerHTML = "<p>No connection records yet.</p>";
+  }
+}
+
+/* ---------------- Basic IDS + connections save/clear ---------------- */
+
+function isPrivateIp(ip) {
+  if (!ip) return true;
+  if (ip === "127.0.0.1" || ip === "::1" || ip === "localhost") return true;
+  const m = ip.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if (!m) return false;
+  const a = +m[1], b = +m[2];
+  return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+}
+
+// Basic IDS, computed only from the connection records the watcher collects.
+// It flags things to look at; it never claims an attack happened.
+function renderBasicIds(connsWide, netLatest) {
+  const el = document.getElementById("idsBasic");
+  if (!el) return;
+  const recs = connsWide || [];
+  const now = Math.floor(Date.now() / 1000);
+  if (!recs.length) {
+    el.innerHTML = "<p>No connection records in the window yet.</p>";
+    return;
+  }
+  const bySrc = {};
+  const firstSeen = {};
+  recs.forEach(c => {
+    const s = c.src || "?";
+    if (!bySrc[s]) bySrc[s] = { count: 0, ports: new Set(), dests: new Set(), vms: new Set() };
+    bySrc[s].count++;
+    if (c.dst_port !== null && c.dst_port !== undefined) bySrc[s].ports.add(c.dst_port);
+    if (c.dst) bySrc[s].dests.add(c.dst);
+    if (c.vm) bySrc[s].vms.add(c.vm);
+    if (firstSeen[s] === undefined || c.ts < firstSeen[s]) firstSeen[s] = c.ts;
+  });
+  const span = Math.max.apply(null, recs.map(c => c.ts)) - Math.min.apply(null, recs.map(c => c.ts));
+  const srcs = Object.keys(bySrc);
+  let html = "<p>Connections in the wider window: " + recs.length + " records from "
+    + srcs.length + " sources. Window covers about " + Math.round(span / 60) + " minutes.</p>";
+  const top = srcs.map(s => ({ s, n: bySrc[s].count })).sort((a, b) => b.n - a.n).slice(0, 5);
+  html += "<p><b>Top talkers</b> (most connections in the window):</p><ul>";
+  top.forEach(t => { html += "<li>" + t.s + ": " + t.n + " connections</li>"; });
+  html += "</ul>";
+  const flags = [];
+  srcs.forEach(s => {
+    const st = bySrc[s];
+    if (st.ports.size >= 20) flags.push("Possible port scan: " + s + " touched " + st.ports.size + " different destination ports in the window.");
+    if (span >= 7200 && firstSeen[s] !== undefined && now - firstSeen[s] < 900) flags.push("New IP: " + s + " first seen " + fmtTime(firstSeen[s]) + " (within the last 15 minutes).");
+    if (!isPrivateIp(s)) flags.push("External source: " + s + " is not a private/LAN address — worth a look.");
+  });
+  if (span < 7200) {
+    html += "<p class=\"muted\">Connection history covers only about " + Math.round(span / 60)
+      + " minutes — too short to judge whether an IP is new yet. That check turns on once the window covers 2 hours.</p>";
+  }
+  if (flags.length) {
+    html += "<p><b>Flags — look, don't assume:</b></p><ul>";
+    flags.forEach(f => { html += '<li><span class="flag">check</span> ' + f + "</li>"; });
+    html += "</ul>";
+  } else {
+    html += "<p>No basic-IDS flags in this window.</p>";
+  }
+  const byVm = {};
+  recs.forEach(c => { const v = c.vm || "?"; byVm[v] = (byVm[v] || 0) + 1; });
+  html += "<p><b>Connections by VM:</b> " + Object.keys(byVm).map(v => v + ": " + byVm[v]).join(" · ") + ".</p>";
+  html += "<p class=\"muted\">The collector's own flags (possible port scan at 20+ ports, repeated failed SSH logins) are shown in the Network section above. This section adds top talkers, new IPs, and external sources from the same connection records.</p>";
+  el.innerHTML = html;
+}
+
+// Save a snapshot of the recent-connections list as a file on the R320.
+// The history file itself is untouched.
+async function saveConns(format) {
+  const el = document.getElementById("connActions");
+  el.textContent = "Saving snapshot…";
+  try {
+    const r = await fetch("/api/export_connections?format=" + format);
+    const d = await r.json();
+    if (d.ok) el.textContent = "Saved " + d.rows + " records to " + d.file + " on the R320 (" + d.format + "). The history file is untouched.";
+    else el.textContent = "Save failed: " + (d.error || "unknown error");
+  } catch (e) { el.textContent = "Save failed: " + e.message; }
+}
+
+// Clear the recent-connections list. The history file is MOVED to an archive
+// on the R320 (not deleted) and the list starts fresh from the next sample.
+async function archiveConns() {
+  if (!window.confirm("Clear the recent-connections list? The history file is moved to an archive on the R320 (not deleted) and the list starts fresh from the next sample. Continue?")) return;
+  const el = document.getElementById("connActions");
+  el.textContent = "Archiving…";
+  try {
+    const r = await fetch("/api/archive_connections", { method: "POST" });
+    const d = await r.json();
+    if (d.ok) {
+      el.textContent = "Cleared. " + d.rows + " records archived to " + d.archived_file + " on the R320. The list is empty until the next sample.";
+      loadAll();
+    } else el.textContent = "Clear failed: " + (d.error || "unknown error");
+  } catch (e) { el.textContent = "Clear failed: " + e.message; }
+}
+
+// --- Live load chart: 100 ms samples over server-sent events ---
+// The sampler writes one sample every ~100 ms from /proc/stat and the
+// VM cgroups; this page draws them as they arrive. No smoothing, no
+// interpolation — at 100 ms the lines are jumpy, and that is real
+// measurement noise, not a bug. Each VM is a translucent shaded area
+// in its VM color so overlaps show when several run high together.
+// A gap longer than LIVE_GAP_MS breaks every line and fill — the
+// chart never joins across missing data (for example a reboot).
+const LIVE_WIN_MS = 30 * 60 * 1000;
+const LIVE_MAX_PTS = 18000;
+const LIVE_GAP_MS = 5000; // samples arrive every 100 ms, backfill every
+// 1 s — a longer hole is a real gap (for example a reboot), and the
+// lines break there instead of joining across it.
+let livePts = []; // {t, hostCpu, hostMem, vmCpu:{}, vmMem:{}}
+let liveMode = "cpu";
+let liveConnected = false;
+let liveLastTs = 0;
+function liveNormPoint(p) {
+  if (!p || typeof p.ts !== "number") return null;
+  const vmCpu = {}, vmMem = {};
+  (p.vms || []).forEach(v => {
+    if (typeof v.cpu === "number") vmCpu[String(v.vmid)] = v.cpu;
+    if (typeof v.mem === "number") vmMem[String(v.vmid)] = v.mem;
+  });
+  return { t: p.ts * 1000, hostCpu: p.host_cpu, hostMem: p.host_mem, vmCpu: vmCpu, vmMem: vmMem };
+}
+function liveAddPoint(p) {
+  const pt = liveNormPoint(p);
+  if (!pt || typeof pt.hostCpu !== "number") return;
+  if (pt.t <= liveLastTs) return; // same or older sample twice
+  liveLastTs = pt.t;
+  livePts.push(pt);
+  const cutoff = Date.now() - LIVE_WIN_MS;
+  while (livePts.length > LIVE_MAX_PTS || (livePts.length && livePts[0].t < cutoff)) livePts.shift();
+  drawLiveChart();
+}
+function liveVmIds() {
+  const ids = new Set();
+  const cutoff = Date.now() - 5000;
+  const key = liveMode === "cpu" ? "vmCpu" : "vmMem";
+  livePts.forEach(pt => { if (pt.t >= cutoff) Object.keys(pt[key]).forEach(id => ids.add(id)); });
+  return [...ids].sort();
+}
+function updateLiveLegend() {
+  const el = document.getElementById("liveChartLegend");
+  if (!el || !livePts.length) return;
+  const last = livePts[livePts.length - 1];
+  const hostKey = liveMode === "cpu" ? "hostCpu" : "hostMem";
+  const vmKey = liveMode === "cpu" ? "vmCpu" : "vmMem";
+  const host = last[hostKey];
+  const free = (host === null || host === undefined) ? null : 100 - host;
+  let html = '<span style="color:#e6e9ee">■ Host ' + fmtPct(host) + '</span> · <span style="color:#4ade80">▨ Free ' + fmtPct(free === null ? null : Math.round(free * 10) / 10) + '</span>';
+  liveVmIds().forEach(vmid => {
+    const v = last[vmKey][vmid];
+    html += ' · <span style="color:' + vmColor(vmid) + '">■ VM ' + vmid + ' ' + fmtPct(v === undefined ? null : v) + '</span>';
+  });
+  if (!liveVmIds().length) html += ' · <span class="muted">no VMs running — a VM line appears within about a second of it starting</span>';
+  el.innerHTML = html;
+}
+// "#rrggbb" (or "#rgb") -> "rgba(r,g,b,alpha)" for translucent fills.
+function hexA(hex, alpha) {
+  let h = String(hex || "").replace("#", "");
+  if (h.length === 3) h = h.split("").map(c => c + c).join("");
+  const n = parseInt(h, 16);
+  if (h.length !== 6 || isNaN(n)) return hex;
+  return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + alpha + ")";
+}
+function drawLiveChart() {
+  const cv = document.getElementById("liveChart");
+  if (!cv) return;
+  const ctx = cv.getContext("2d");
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  const el = document.getElementById("liveChartStatus");
+  if (!livePts.length) {
+    ctx.fillStyle = "#9aa4b2"; ctx.font = "16px sans-serif";
+    ctx.fillText(liveConnected ? "Waiting for the first 100 ms sample…" : "Live stream not connected — the fast sampler may not be running (r320-watcher-fast.service).", 20, H / 2);
+    if (el) el.textContent = liveConnected ? "Connected — waiting for samples…" : "Not connected.";
+    return;
+  }
+  const now = Date.now();
+  const t0 = now - LIVE_WIN_MS, t1 = now;
+  const L = 40, R = 10, T = 12, B = 18;
+  const X = t => L + ((t - t0) / (t1 - t0)) * (W - L - R);
+  const Y = v => T + (1 - v / 100) * (H - T - B);
+  ctx.strokeStyle = "#2a2f3a"; ctx.fillStyle = "#9aa4b2"; ctx.font = "12px sans-serif";
+  [0, 25, 50, 75, 100].forEach(p => {
+    ctx.beginPath(); ctx.moveTo(L, Y(p)); ctx.lineTo(W - R, Y(p)); ctx.stroke();
+    ctx.fillText(p + "%", 5, Y(p) + 4);
+  });
+  const hostKey = liveMode === "cpu" ? "hostCpu" : "hostMem";
+  const vmKey = liveMode === "cpu" ? "vmCpu" : "vmMem";
+  // Split the points into contiguous segments. A gap longer than
+  // LIVE_GAP_MS, or a null value, starts a new segment — the lines
+  // and fills never join across missing data.
+  function liveSegments(getY) {
+    const segs = [];
+    let cur = [];
+    let lastT = null;
+    livePts.forEach(pt => {
+      const v = getY(pt);
+      if (v === null || v === undefined) {
+        if (cur.length) segs.push(cur);
+        cur = [];
+        lastT = null;
+        return;
+      }
+      if (lastT !== null && pt.t - lastT > LIVE_GAP_MS) {
+        if (cur.length) segs.push(cur);
+        cur = [];
+      }
+      const x = Math.round(X(pt.t)), y = Y(v);
+      if (cur.length && x === cur[cur.length - 1][0]) { lastT = pt.t; return; } // same pixel column: keep the first
+      cur.push([x, y]);
+      lastT = pt.t;
+    });
+    if (cur.length) segs.push(cur);
+    return segs;
+  }
+  // Free-headroom band: the area between the host line and 100%,
+  // one closed shape per contiguous segment.
+  liveSegments(pt => pt[hostKey]).forEach(seg => {
+    if (seg.length < 2) return;
+    ctx.beginPath();
+    ctx.moveTo(seg[0][0], seg[0][1]);
+    seg.forEach(p => ctx.lineTo(p[0], p[1]));
+    ctx.lineTo(seg[seg.length - 1][0], Y(100));
+    ctx.lineTo(seg[0][0], Y(100));
+    ctx.closePath();
+    ctx.fillStyle = "rgba(74,222,128,0.10)";
+    ctx.fill();
+  });
+  // A series is a stroked line, optionally with a translucent fill
+  // under it so overlapping VM areas stay visible where they pile up.
+  function drawSeries(getY, color, width, fillAlpha) {
+    const segs = liveSegments(getY);
+    if (fillAlpha) {
+      segs.forEach(seg => {
+        if (seg.length < 2) return;
+        ctx.beginPath();
+        ctx.moveTo(seg[0][0], seg[0][1]);
+        seg.forEach(p => ctx.lineTo(p[0], p[1]));
+        ctx.lineTo(seg[seg.length - 1][0], Y(0));
+        ctx.lineTo(seg[0][0], Y(0));
+        ctx.closePath();
+        ctx.fillStyle = hexA(color, fillAlpha);
+        ctx.fill();
+      });
+    }
+    ctx.strokeStyle = color; ctx.lineWidth = width;
+    segs.forEach(seg => {
+      if (!seg.length) return;
+      ctx.beginPath();
+      ctx.moveTo(seg[0][0], seg[0][1]);
+      seg.forEach(p => ctx.lineTo(p[0], p[1]));
+      ctx.stroke();
+    });
+    ctx.lineWidth = 1;
+  }
+  drawSeries(pt => pt[hostKey], "#e6e9ee", 2, 0);
+  liveVmIds().forEach(vmid => drawSeries(pt => pt[vmKey][vmid], vmColor(vmid), 2, 0.20));
+  ctx.fillStyle = "#9aa4b2";
+  ctx.fillText(new Date(t0).toLocaleTimeString(), L, H - 4);
+  const t1s = new Date(t1).toLocaleTimeString();
+  ctx.fillText(t1s, W - R - ctx.measureText(t1s).width, H - 4);
+  if (el) el.textContent = "Live — 1 sample / 100 ms · " + livePts.length + " points in the last 30 min · updated " + new Date(livePts[livePts.length - 1].t).toLocaleTimeString();
+  updateLiveLegend();
+}
+function startLiveStream() {
+  const btnCpu = document.getElementById("liveCpuBtn");
+  const btnMem = document.getElementById("liveMemBtn");
+  function setMode(m) {
+    liveMode = m;
+    btnCpu.classList.toggle("active", m === "cpu");
+    btnMem.classList.toggle("active", m === "mem");
+    drawLiveChart();
+  }
+  btnCpu.addEventListener("click", () => setMode("cpu"));
+  btnMem.addEventListener("click", () => setMode("mem"));
+  if (!window.EventSource) {
+    document.getElementById("liveChartStatus").textContent = "This browser has no server-sent events — the 5-minute charts below still work.";
+    drawLiveChart();
+    return;
+  }
+  const es = new EventSource("/api/fast_stream");
+  es.addEventListener("backfill", e => {
+    try { (JSON.parse(e.data).points || []).forEach(liveAddPoint); }
+    catch (err) { /* a bad backfill frame is skipped; live samples still flow */ }
+  });
+  es.addEventListener("sample", e => {
+    try { liveAddPoint(JSON.parse(e.data)); } catch (err) { /* skip one bad sample */ }
+  });
+  es.onopen = () => { liveConnected = true; };
+  es.onerror = () => { liveConnected = false; drawLiveChart(); };
+  setInterval(drawLiveChart, 1000); // keep the time window scrolling
+}
+
+loadAll();
+loadLive();
+startLiveStream();
+setInterval(loadAll, 60000);
+setInterval(loadLive, 10000);
+</script>
+</body>
+</html>

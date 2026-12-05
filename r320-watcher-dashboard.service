@@ -1,0 +1,13 @@
+[Unit]
+Description=R320 watcher v3 LAN dashboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/r320-watcher/dashboard_server.py --config /opt/r320-watcher/config.env
+Restart=on-failure
+User=root
+
+[Install]
+WantedBy=multi-user.target
